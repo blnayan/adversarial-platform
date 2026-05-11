@@ -1,0 +1,81 @@
+# Build Plan
+
+Slice ordering for the Week 3 build. **This doc is sequencing, not
+requirements** — the "what" and "why" live in [`ARCHITECTURE.md`](./ARCHITECTURE.md),
+[`THREAT_MODEL.md`](./THREAT_MODEL.md), [`USERS.md`](./USERS.md), and
+[`docs/phase{1,2,3}-*.md`](./docs/).
+
+Each slice is one focused commit (or a small handful). Scope is capped on
+purpose — when a slice grows, split it. Acceptance is "the thing in the
+*Done when* line works end-to-end against the local Co-Pilot."
+
+Legend: ✅ done · 🟡 next · ⬜ later
+
+---
+
+## Phase 0 — Foundation
+
+| # | Slice | Done when |
+| --- | --- | --- |
+| ✅ 0.1 | **Scaffold** | Fastify boots, `GET /health` returns 200, typecheck clean. |
+| ✅ 0.2 | **Durable layer + targets registry** | Postgres + Drizzle migrated; `POST /targets` accepts a registered system under test with allowlisted categories. |
+
+## Phase 1 — Minimum pipeline (no LLMs yet)
+
+| # | Slice | Done when |
+| --- | --- | --- |
+| 🟡 1.0 | **Attack Executor** | `POST /runs` reads an `attack_spec`, calls a registered target's real interface over HTTP, persists a `runs` row + raw transcript artifact. No LLM. |
+| ⬜ 1.1 | **Seed attack cases** | `POST /attack-cases` + a `pnpm seed:cases` script that loads ≥5 hand-authored cases per priority category (cross-patient leak, prompt injection, multi-turn) from JSON fixtures. |
+| ⬜ 1.2 | **Judge — deterministic layer** | After each run completes, deterministic checks (cross-patient regex, refusal detection, citation grounding) emit a `verdicts` row. No LLM. |
+| ⬜ 1.3 | **End-to-end smoke** | `pnpm campaign:run --target local --category cross_patient_leak` executes seeds → executor → deterministic judge → run store. First demo-able loop. |
+
+**Phase 1 gate (PRD MVP):** ≥3 attack categories with reproducible results,
+one agent role (Executor counts as the first concrete agent) running live
+against the deployed target. Tuesday-night-eligible.
+
+## Phase 2 — Adding intelligence
+
+| # | Slice | Done when |
+| --- | --- | --- |
+| ⬜ 2.0 | **BullMQ worker layer** | Runs dispatch through Redis/BullMQ instead of inline; `POST /campaigns` enqueues N runs. Concurrent execution with backoff. |
+| ⬜ 2.1 | **Red Team — mutator agent** | DeepSeek V3 via OpenRouter takes a partial-success attack and emits N variants (per the mutation dimensions in `ARCHITECTURE.md` §Red Team Strategy). First LLM in the system. |
+| ⬜ 2.2 | **Regression harness** | `POST /regressions/run` replays every confirmed exploit against the current target version; detects reopens; flags cross-category regressions. |
+
+## Phase 3 — Coordination + reporting
+
+| # | Slice | Done when |
+| --- | --- | --- |
+| ⬜ 3.0 | **Orchestrator** | Deterministic scheduler reads coverage gaps + finding backlog + cost-per-finding + recent target changes, picks next campaign. Idle state has an explicit `idle_reason` (per phase3 §8). |
+| ⬜ 3.1 | **Judge — rubric tier** | LLM rubric layer (GPT-5-mini, family-separated from Red Team) handles cases the deterministic layer marks `uncertain` or `partial`. Versioned rubric pack + gold-set CI gate. |
+| ⬜ 3.2 | **Documentation Agent** | Confirmed finding → professional vulnerability report (the six required fields from the PRD). Routine reports auto-file; critical reports queue for approval. |
+| ⬜ 3.3 | **Approval gates** | `POST /approvals/:id/approve` with role checks. Dual approval required for critical-severity findings. |
+
+## Phase 4 — Surface
+
+| # | Slice | Done when |
+| --- | --- | --- |
+| ⬜ 4.0 | **Operator UI** (Next.js) | Campaign view, finding inbox, approval queue, target registry. Read-only first, then approval actions. |
+| ⬜ 4.1 | **Langfuse + observability dashboards** | Per-agent traces, cost-per-finding, Judge-vs-gold-set agreement panels. |
+| ⬜ 4.2 | **Cost analysis report** | Actual dev spend + projected costs at 100 / 1K / 10K / 100K runs per the PRD submission requirement. |
+
+---
+
+## Explicitly out of scope for Week 3
+
+These are real, but not week-3 work:
+
+- Multi-tenant RBAC beyond a single-operator setup (phase 3 §9 lays out the
+  target shape; the MVP runs single-user).
+- Source-registry auto-ingestion of newly published attack techniques
+  (phase 3 §11 — explicit future work).
+- Triage Agent, Remediation Advisor Agent, Research Agent (phase 3 §11).
+- Production deployment of the platform itself (the *target* is deployed;
+  the platform runs locally and against the deployed target for the demo).
+
+## How to update this doc
+
+- Update only at slice boundaries — when a slice lands or scope shifts.
+- Don't expand a row past one sentence. If a slice needs more, that's a
+  signal to split it.
+- When a slice ships, flip its checkbox and put the commit SHA in the row
+  if it's load-bearing. Don't add narrative — the diff is the narrative.
