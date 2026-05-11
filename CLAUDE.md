@@ -87,6 +87,12 @@ These are easy to violate by accident and expensive to fix later.
 
 ## Working style
 
+- **Tests come first.** Write a failing test before any production code in
+  a slice. The test's author-time precedes (or lands together with) the
+  implementation. A slice is not accepted unless the test exercises the
+  same path a real user or caller would — not just the happy path of the
+  function it covers. Slice 1.0 (Attack Executor) was test-after as a
+  documented one-time exception; from slice 1.1 forward, no exceptions.
 - Slices are small, focused, and committable on their own. Update
   `BUILDPLAN.md` checkboxes when a slice lands.
 - Use subagents for **research** (current package versions, framework

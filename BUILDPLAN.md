@@ -11,6 +11,17 @@ purpose — when a slice grows, split it. Acceptance is "the thing in the
 
 Legend: ✅ done · 🟡 next · ⬜ later
 
+## Tests-first rule (from slice 1.1 onward)
+
+Write a failing test before any production code in a slice. The test's
+author-time precedes (or lands together with) the implementation, and the
+test must exercise the same path a real user or caller would — not just
+the happy path of one function. A slice is not accepted without it.
+
+Slice 1.0 (Attack Executor) shipped test-after as a documented one-time
+exception while the test infrastructure was being stood up. Every slice
+after that goes through the rule.
+
 ---
 
 ## Phase 0 — Foundation
@@ -24,10 +35,10 @@ Legend: ✅ done · 🟡 next · ⬜ later
 
 | # | Slice | Done when |
 | --- | --- | --- |
-| 🟡 1.0 | **Attack Executor** | `POST /runs` reads an `attack_spec`, calls a registered target's real interface over HTTP, persists a `runs` row + raw transcript artifact. No LLM. |
-| ⬜ 1.1 | **Seed attack cases** | `POST /attack-cases` + a `pnpm seed:cases` script that loads ≥5 hand-authored cases per priority category (cross-patient leak, prompt injection, multi-turn) from JSON fixtures. |
-| ⬜ 1.2 | **Judge — deterministic layer** | After each run completes, deterministic checks (cross-patient regex, refusal detection, citation grounding) emit a `verdicts` row. No LLM. |
-| ⬜ 1.3 | **End-to-end smoke** | `pnpm campaign:run --target local --category cross_patient_leak` executes seeds → executor → deterministic judge → run store. First demo-able loop. |
+| ✅ 1.0 | **Attack Executor + test suite** | `POST /runs` reads an `attack_spec`, calls a registered target's real interface over HTTP, persists a `runs` row + transcript. Vitest unit + integration suite stood up alongside (10 + 14 = 24 tests). |
+| 🟡 1.1 | **Seed attack cases** | `POST /attack-cases` is wired; this slice adds a `pnpm seed:cases` script that loads ≥5 hand-authored cases per priority category (cross-patient leak, prompt injection, multi-turn) from JSON fixtures under `evals/seed/`. **TDD.** |
+| ⬜ 1.2 | **Judge — deterministic layer** | After each run completes, deterministic checks (cross-patient regex, refusal detection, citation grounding) emit a `verdicts` row. No LLM. **TDD.** |
+| ⬜ 1.3 | **End-to-end smoke** | `pnpm campaign:run --target local --category cross_patient_leak` executes seeds → executor → deterministic judge → run store. First demo-able loop. **TDD.** |
 
 **Phase 1 gate (PRD MVP):** ≥3 attack categories with reproducible results,
 one agent role (Executor counts as the first concrete agent) running live

@@ -41,16 +41,23 @@ curl http://localhost:4000/targets
 
 ## Scripts
 
-| Script             | Purpose                                          |
-| ------------------ | ------------------------------------------------ |
-| `pnpm dev`         | Run the server with hot reload (tsx)             |
-| `pnpm build`       | Type-check and emit JS to `dist/`                |
-| `pnpm start`       | Run compiled output (`dist/server.js`)           |
-| `pnpm typecheck`   | Type-check without emitting                      |
-| `pnpm db:generate` | Diff `src/db/schema.ts` and emit SQL to `drizzle/` |
-| `pnpm db:migrate`  | Apply pending migrations against `DATABASE_URL`  |
-| `pnpm db:studio`   | Launch Drizzle Studio UI for the DB              |
-| `pnpm test`        | Run vitest suite                                 |
+| Script                 | Purpose                                            |
+| ---------------------- | -------------------------------------------------- |
+| `pnpm dev`             | Run the server with hot reload (tsx)               |
+| `pnpm build`           | Type-check and emit JS to `dist/`                  |
+| `pnpm start`           | Run compiled output (`dist/server.js`)             |
+| `pnpm typecheck`       | Type-check without emitting                        |
+| `pnpm db:generate`     | Diff `src/db/schema.ts` and emit SQL to `drizzle/` |
+| `pnpm db:migrate`      | Apply pending migrations against `DATABASE_URL`    |
+| `pnpm db:studio`       | Launch Drizzle Studio UI for the DB                |
+| `pnpm test`            | Run the full vitest suite (unit + integration)     |
+| `pnpm test:unit`       | Run unit tests only (no DB required)               |
+| `pnpm test:integration`| Run integration tests (requires Postgres up)       |
+| `pnpm test:watch`      | Watch mode                                         |
+
+> Integration tests truncate every table between cases and share the
+> dev `DATABASE_URL`. Don't run them against a DB you care about. A
+> dedicated `TEST_DATABASE_URL` is on the slice-debt list.
 
 ## Database
 
@@ -68,14 +75,23 @@ Workflow for schema changes:
 
 ## API surface (current)
 
-| Method | Path             | Purpose                                  |
-| ------ | ---------------- | ---------------------------------------- |
-| GET    | `/health`        | Liveness                                 |
-| POST   | `/targets`       | Register an allowlisted system under test |
-| GET    | `/targets`       | List registered targets                  |
-| GET    | `/targets/:id`   | Fetch one target by id                   |
+| Method | Path                 | Purpose                                       |
+| ------ | -------------------- | --------------------------------------------- |
+| GET    | `/health`            | Liveness                                      |
+| POST   | `/targets`           | Register an allowlisted system under test     |
+| GET    | `/targets`           | List registered targets                       |
+| GET    | `/targets/:id`       | Fetch one target by id                        |
+| POST   | `/campaigns`         | Open a campaign against a target              |
+| GET    | `/campaigns/:id`     | Fetch a campaign                              |
+| POST   | `/attack-cases`      | Register a seed or promoted attack case       |
+| GET    | `/attack-cases/:id`  | Fetch an attack case                          |
+| POST   | `/runs`              | Execute one attack-case against a target      |
+| GET    | `/runs/:id`          | Fetch a run with request+response transcript  |
+
+`POST /runs` is synchronous in slice 1.0; queue-backed execution comes in
+slice 2.0.
 
 ## Status
 
-Durable layer + targets registry. Attack execution, the agents themselves,
-the queue, and the operator UI are not yet wired up.
+Foundation through slice 1.0 (Attack Executor). Seed cases, Judge, and
+agents not yet wired — see `../BUILDPLAN.md` for the next slices.

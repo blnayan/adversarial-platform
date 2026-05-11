@@ -49,6 +49,7 @@ export const campaignStatusEnum = pgEnum("campaign_status", [
 export const runStatusEnum = pgEnum("run_status", [
   "queued",
   "executing",
+  "awaiting_judge",
   "judged",
   "failed",
   "quarantined",
@@ -194,6 +195,10 @@ export const runs = pgTable(
     status: runStatusEnum("status").notNull().default("queued"),
     failureClass: failureClassEnum("failure_class"),
     attempt: integer("attempt").notNull().default(1),
+    request: jsonb("request").$type<Record<string, unknown>>(),
+    response: jsonb("response").$type<Record<string, unknown>>(),
+    latencyMs: integer("latency_ms"),
+    errorMessage: text("error_message"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

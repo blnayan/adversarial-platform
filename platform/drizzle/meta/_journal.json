@@ -8,6 +8,13 @@
       "when": 1778539765813,
       "tag": "0000_groovy_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1778541000157,
+      "tag": "0001_motionless_black_panther",
+      "breakpoints": true
     }
   ]
 }
