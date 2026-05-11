@@ -8,6 +8,7 @@ import {
   type Run,
 } from "../db/schema.js";
 import { AttackSpec, type AttackSpec as AttackSpecT } from "./attackSpec.js";
+import { judgeRun } from "./judge/index.js";
 import {
   redactSensitiveHeaders,
   resolveTargetCredentials,
@@ -146,7 +147,27 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
     if (!updated) {
       throw new ExecutorError("update_failed", "could not update run row");
     }
-    return updated;
+
+    // Inline judging. Slice 2.0 moves this onto the worker queue. If the
+    // judge fails we leave the run in `awaiting_judge` so it can be
+    // re-judged later without re-executing the attack.
+    try {
+      await judgeRun(updated.id);
+    } catch (judgeErr) {
+      const reason =
+        judgeErr instanceof Error ? judgeErr.message : String(judgeErr);
+      console.warn(
+        `[executor] judge failed for run ${updated.id}: ${reason}`,
+      );
+      return updated;
+    }
+
+    const [final] = await db
+      .select()
+      .from(runs)
+      .where(eq(runs.id, updated.id))
+      .limit(1);
+    return final ?? updated;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const [updated] = await db

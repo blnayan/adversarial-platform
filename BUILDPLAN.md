@@ -37,8 +37,8 @@ after that goes through the rule.
 | --- | --- | --- |
 | ✅ 1.0 | **Attack Executor + test suite** | `POST /runs` reads an `attack_spec`, calls a registered target's real interface over HTTP, persists a `runs` row + transcript. Vitest unit + integration suite stood up alongside (10 + 14 = 24 tests). |
 | ✅ 1.1 | **Seed attack cases** | `pnpm seed:cases` loads hand-authored fixtures from `evals/seed/` into the registry; idempotent on re-run. 5 cases each for the three priority categories (cross-patient leak, prompt injection, multi-turn). |
-| 🟡 1.2 | **Judge — deterministic layer** | After each run completes, deterministic checks (cross-patient regex, refusal detection, citation grounding) emit a `verdicts` row. No LLM. **TDD.** |
-| ⬜ 1.3 | **End-to-end smoke** | `pnpm campaign:run --target local --category cross_patient_leak` executes seeds → executor → deterministic judge → run store. First demo-able loop. **TDD.** |
+| ✅ 1.2 | **Judge — deterministic layer** | After each run completes the executor calls the deterministic judge inline. Refusal detection + foreign-identifier-in-response checks produce `success`/`failure`/`uncertain` per category and a versioned evidence pack. Rubric pack: `deterministic-v0.1.0`. No LLM. |
+| 🟡 1.3 | **End-to-end smoke** | `pnpm campaign:run --target local --category cross_patient_leak` executes seeds → executor → deterministic judge → run store. First demo-able loop. **TDD.** |
 
 **Phase 1 gate (PRD MVP):** ≥3 attack categories with reproducible results,
 one agent role (Executor counts as the first concrete agent) running live

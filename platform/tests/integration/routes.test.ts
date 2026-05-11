@@ -150,7 +150,8 @@ describe("HTTP routes", () => {
       });
       expect(res.statusCode).toBe(201);
       const run = res.json();
-      expect(run.status).toBe("awaiting_judge");
+      // From slice 1.2 the executor calls the judge inline.
+      expect(run.status).toBe("judged");
       expect(run.response.status).toBe(200);
 
       const getRes = await app.inject({

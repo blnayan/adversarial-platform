@@ -77,7 +77,9 @@ describe("executeRun", () => {
       parentTraceId: null,
     });
 
-    expect(run.status).toBe("awaiting_judge");
+    // From slice 1.2 the executor calls the deterministic judge inline,
+    // so a successful execution ends in "judged", not "awaiting_judge".
+    expect(run.status).toBe("judged");
     expect(run.request).toBeTruthy();
     expect(run.response).toBeTruthy();
     expect(run.latencyMs).toBeGreaterThanOrEqual(0);
