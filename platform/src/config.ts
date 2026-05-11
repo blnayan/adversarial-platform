@@ -12,6 +12,8 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url().default("redis://localhost:6380"),
   OPENROUTER_API_KEY: z.string().optional(),
+  // Per CLAUDE.md "pin model IDs in env vars, never `latest`" rule.
+  RED_TEAM_MUTATOR_MODEL: z.string().default("deepseek/deepseek-chat"),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

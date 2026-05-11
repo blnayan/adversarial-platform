@@ -49,8 +49,8 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 | # | Slice | Done when |
 | --- | --- | --- |
 | ✅ 2.0 | **BullMQ worker layer** | Queue + worker live. `POST /campaigns/:id/start` enqueues all matching cases (target.allowedCategories ∩ campaign.categories); `pnpm worker` runs the consumer. Concurrency + retries from BullMQ defaultJobOptions. |
-| 🟡 2.1 | **Red Team — mutator agent** | DeepSeek V3 via OpenRouter takes a partial-success attack and emits N variants (per the mutation dimensions in `ARCHITECTURE.md` §Red Team Strategy). First LLM in the system. **TDD.** |
-| ⬜ 2.2 | **Regression harness** | `POST /regressions/run` replays every confirmed exploit against the current target version; detects reopens; flags cross-category regressions. **TDD.** |
+| ✅ 2.1 | **Red Team — mutator agent** | `pnpm mutate --case <id> --count N` calls DeepSeek V3 via OpenRouter (injectable `ChatClient` for tests), validates each variant via the production `AttackSpec` schema, inserts spec-valid variants with `source="mutation"`. Family separation honored (DeepSeek ≠ Judge's OpenAI/Gemini). Smoke-tested live. |
+| 🟡 2.2 | **Regression harness** | `POST /regressions/run` replays every confirmed exploit against the current target version; detects reopens; flags cross-category regressions. **TDD.** |
 
 ## Phase 3 — Coordination + reporting
 

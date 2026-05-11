@@ -53,6 +53,7 @@ curl http://localhost:4000/targets
 | `pnpm seed:cases`      | Load attack-case fixtures from `../evals/seed/`    |
 | `pnpm campaign:run`    | Run a campaign synchronously (no queue) — Demo flow below |
 | `pnpm worker`          | Long-running BullMQ worker for the queued path     |
+| `pnpm mutate`          | Red Team mutator — `--case <uuid> --count N` (OpenRouter) |
 | `pnpm test`            | Run the full vitest suite (unit + integration)     |
 | `pnpm test:unit`       | Run unit tests only (no DB required)               |
 | `pnpm test:integration`| Run integration tests (requires Postgres up)       |
