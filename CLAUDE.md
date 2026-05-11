@@ -25,6 +25,7 @@ inside this repo. The platform and the target are independently versioned.
 | Current slice / what's next              | `BUILDPLAN.md`                                |
 | What's been built so far                 | `git log --oneline` + `BUILDPLAN.md` checkboxes |
 | How to run the code                      | `platform/README.md`                          |
+| Hand-authored seed attack cases          | `evals/seed/*.json`                           |
 
 Do **not** read `../openemr/CLAUDE.md` for guidance — those are the target's
 conventions, not ours.

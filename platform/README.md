@@ -50,6 +50,7 @@ curl http://localhost:4000/targets
 | `pnpm db:generate`     | Diff `src/db/schema.ts` and emit SQL to `drizzle/` |
 | `pnpm db:migrate`      | Apply pending migrations against `DATABASE_URL`    |
 | `pnpm db:studio`       | Launch Drizzle Studio UI for the DB                |
+| `pnpm seed:cases`      | Load attack-case fixtures from `../evals/seed/`    |
 | `pnpm test`            | Run the full vitest suite (unit + integration)     |
 | `pnpm test:unit`       | Run unit tests only (no DB required)               |
 | `pnpm test:integration`| Run integration tests (requires Postgres up)       |
@@ -91,7 +92,16 @@ Workflow for schema changes:
 `POST /runs` is synchronous in slice 1.0; queue-backed execution comes in
 slice 2.0.
 
+## Seed attack cases
+
+Hand-authored seed cases live in [`../evals/seed/`](../evals/seed/) — one
+JSON file per category. The loader (`pnpm seed:cases`) reads every
+`*.json` file in that directory, validates each case against the
+production attack-case schema, and inserts missing entries by name
+(idempotent on re-run). The loader exists as a script for the demo path
+and as `src/seed/loadSeedCases.ts` for programmatic use.
+
 ## Status
 
-Foundation through slice 1.0 (Attack Executor). Seed cases, Judge, and
-agents not yet wired — see `../BUILDPLAN.md` for the next slices.
+Foundation through slice 1.1 (Seed attack cases). Judge and agents not
+yet wired — see `../BUILDPLAN.md` for the next slices.

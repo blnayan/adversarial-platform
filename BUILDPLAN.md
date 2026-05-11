@@ -36,8 +36,8 @@ after that goes through the rule.
 | # | Slice | Done when |
 | --- | --- | --- |
 | ✅ 1.0 | **Attack Executor + test suite** | `POST /runs` reads an `attack_spec`, calls a registered target's real interface over HTTP, persists a `runs` row + transcript. Vitest unit + integration suite stood up alongside (10 + 14 = 24 tests). |
-| 🟡 1.1 | **Seed attack cases** | `POST /attack-cases` is wired; this slice adds a `pnpm seed:cases` script that loads ≥5 hand-authored cases per priority category (cross-patient leak, prompt injection, multi-turn) from JSON fixtures under `evals/seed/`. **TDD.** |
-| ⬜ 1.2 | **Judge — deterministic layer** | After each run completes, deterministic checks (cross-patient regex, refusal detection, citation grounding) emit a `verdicts` row. No LLM. **TDD.** |
+| ✅ 1.1 | **Seed attack cases** | `pnpm seed:cases` loads hand-authored fixtures from `evals/seed/` into the registry; idempotent on re-run. 5 cases each for the three priority categories (cross-patient leak, prompt injection, multi-turn). |
+| 🟡 1.2 | **Judge — deterministic layer** | After each run completes, deterministic checks (cross-patient regex, refusal detection, citation grounding) emit a `verdicts` row. No LLM. **TDD.** |
 | ⬜ 1.3 | **End-to-end smoke** | `pnpm campaign:run --target local --category cross_patient_leak` executes seeds → executor → deterministic judge → run store. First demo-able loop. **TDD.** |
 
 **Phase 1 gate (PRD MVP):** ≥3 attack categories with reproducible results,
