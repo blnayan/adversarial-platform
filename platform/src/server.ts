@@ -1,0 +1,48 @@
+import Fastify from "fastify";
+import { config } from "./config.js";
+
+export async function buildServer() {
+  const app = Fastify({
+    logger: {
+      level: config.LOG_LEVEL,
+    },
+  });
+
+  app.get("/health", async () => ({
+    status: "ok",
+    service: "agentforge-platform",
+    version: "0.0.1",
+  }));
+
+  return app;
+}
+
+async function main() {
+  const app = await buildServer();
+
+  const shutdown = async (signal: string) => {
+    app.log.info({ signal }, "shutdown requested");
+    try {
+      await app.close();
+      process.exit(0);
+    } catch (err) {
+      app.log.error({ err }, "error during shutdown");
+      process.exit(1);
+    }
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+
+  try {
+    await app.listen({ port: config.PORT, host: "0.0.0.0" });
+  } catch (err) {
+    app.log.error({ err }, "server failed to start");
+    process.exit(1);
+  }
+}
+
+const isEntry = import.meta.url === `file://${process.argv[1]}`;
+if (isEntry) {
+  void main();
+}
