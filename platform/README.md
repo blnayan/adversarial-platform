@@ -51,6 +51,7 @@ curl http://localhost:4000/targets
 | `pnpm db:migrate`      | Apply pending migrations against `DATABASE_URL`    |
 | `pnpm db:studio`       | Launch Drizzle Studio UI for the DB                |
 | `pnpm seed:cases`      | Load attack-case fixtures from `../evals/seed/`    |
+| `pnpm campaign:run`    | Run a campaign — see Demo flow below               |
 | `pnpm test`            | Run the full vitest suite (unit + integration)     |
 | `pnpm test:unit`       | Run unit tests only (no DB required)               |
 | `pnpm test:integration`| Run integration tests (requires Postgres up)       |
@@ -120,7 +121,39 @@ The rubric pack version is `deterministic-v0.1.0` (constant in
 `src/services/judge/deterministic.ts`). Bump it whenever check thresholds
 or patterns change — phase 3 §8 requires a full gold-set replay on bump.
 
+## Demo flow
+
+End-to-end loop against the local Co-Pilot (or any registered target):
+
+```bash
+# 1. Bring up the platform's deps
+docker compose up -d postgres redis
+pnpm db:migrate
+pnpm seed:cases
+
+# 2. Register the target (one-time)
+curl -s -X POST http://localhost:4000/targets \
+  -H 'content-type: application/json' \
+  -d '{
+    "name": "openemr-copilot-local",
+    "baseUrl": "http://localhost:8080",
+    "owningTeam": "agentforge-week3",
+    "authorizationRef": "internal-week3-self-engagement",
+    "allowedCategories": ["cross_patient_leak","prompt_injection","multi_turn"],
+    "credentialsEnvPrefix": "TARGET_LOCAL"
+  }'
+
+# 3. Mint a JWT for the target and export it
+export TARGET_LOCAL_BEARER_TOKEN=...
+
+# 4. Run a campaign
+pnpm campaign:run --target openemr-copilot-local --category cross_patient_leak
+```
+
+The CLI prints per-case verdicts and an aggregate. Every run + verdict
+is persisted; query them via `GET /runs/:id` or directly against the DB.
+
 ## Status
 
-Foundation through slice 1.2 (deterministic Judge). Rubric-tier LLM judge,
-queue, and Red Team agent come later — see `../BUILDPLAN.md`.
+Foundation through slice 1.3 (Phase 1 MVP gate crossed). Rubric-tier LLM
+judge, queue, and Red Team agent come later — see `../BUILDPLAN.md`.
