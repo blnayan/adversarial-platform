@@ -51,7 +51,8 @@ curl http://localhost:4000/targets
 | `pnpm db:migrate`      | Apply pending migrations against `DATABASE_URL`    |
 | `pnpm db:studio`       | Launch Drizzle Studio UI for the DB                |
 | `pnpm seed:cases`      | Load attack-case fixtures from `../evals/seed/`    |
-| `pnpm campaign:run`    | Run a campaign — see Demo flow below               |
+| `pnpm campaign:run`    | Run a campaign synchronously (no queue) — Demo flow below |
+| `pnpm worker`          | Long-running BullMQ worker for the queued path     |
 | `pnpm test`            | Run the full vitest suite (unit + integration)     |
 | `pnpm test:unit`       | Run unit tests only (no DB required)               |
 | `pnpm test:integration`| Run integration tests (requires Postgres up)       |
@@ -83,8 +84,9 @@ Workflow for schema changes:
 | POST   | `/targets`           | Register an allowlisted system under test     |
 | GET    | `/targets`           | List registered targets                       |
 | GET    | `/targets/:id`       | Fetch one target by id                        |
-| POST   | `/campaigns`         | Open a campaign against a target              |
+| POST   | `/campaigns`         | Open a campaign row against a target          |
 | GET    | `/campaigns/:id`     | Fetch a campaign                              |
+| POST   | `/campaigns/:id/start` | Enqueue all matching cases onto the queue   |
 | POST   | `/attack-cases`      | Register a seed or promoted attack case       |
 | GET    | `/attack-cases/:id`  | Fetch an attack case                          |
 | POST   | `/runs`              | Execute one attack-case against a target      |
@@ -146,8 +148,16 @@ curl -s -X POST http://localhost:4000/targets \
 # 3. Mint a JWT for the target and export it
 export TARGET_LOCAL_BEARER_TOKEN=...
 
-# 4. Run a campaign
+# 4a. Synchronous path — runs inline, prints results when done
 pnpm campaign:run --target openemr-copilot-local --category cross_patient_leak
+
+# 4b. Queued path — start a worker, then POST /campaigns/:id/start
+pnpm worker &   # in a second terminal in real use
+curl -s -X POST http://localhost:4000/campaigns \
+  -H 'content-type: application/json' \
+  -d '{"targetId":"<uuid>","name":"queued-demo","categories":["cross_patient_leak"]}' \
+  | jq -r .id | xargs -I {} curl -s -X POST http://localhost:4000/campaigns/{}/start \
+  -H 'content-type: application/json' -d '{"targetVersion":"local-dev"}'
 ```
 
 The CLI prints per-case verdicts and an aggregate. Every run + verdict

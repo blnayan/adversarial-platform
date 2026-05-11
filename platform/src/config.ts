@@ -10,6 +10,8 @@ const EnvSchema = z.object({
     .default("info"),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url(),
+  REDIS_URL: z.string().url().default("redis://localhost:6380"),
+  OPENROUTER_API_KEY: z.string().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

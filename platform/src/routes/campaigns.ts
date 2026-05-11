@@ -4,6 +4,10 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { campaigns, targets } from "../db/schema.js";
 import { ATTACK_CATEGORIES } from "../lib/attackCategories.js";
+import {
+  EnqueueCampaignError,
+  enqueueCampaign,
+} from "../services/campaign/enqueueCampaign.js";
 
 const CreateCampaignBody = z.object({
   targetId: z.string().uuid(),
@@ -66,5 +70,41 @@ export async function registerCampaignRoutes(app: FastifyInstance) {
       return reply.status(404).send({ error: "not_found" });
     }
     return row;
+  });
+
+  const StartBody = z.object({
+    targetVersion: z.string().min(1).max(200),
+    limit: z.number().int().positive().optional(),
+  });
+
+  app.post("/campaigns/:id/start", async (request, reply) => {
+    const paramParse = IdParam.safeParse(request.params);
+    if (!paramParse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: paramParse.error.flatten() });
+    }
+    const bodyParse = StartBody.safeParse(request.body);
+    if (!bodyParse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: bodyParse.error.flatten() });
+    }
+
+    try {
+      const result = await enqueueCampaign({
+        campaignId: paramParse.data.id,
+        targetVersion: bodyParse.data.targetVersion,
+        ...(bodyParse.data.limit !== undefined ? { limit: bodyParse.data.limit } : {}),
+      });
+      return reply.status(202).send(result);
+    } catch (err) {
+      if (err instanceof EnqueueCampaignError) {
+        const status = err.code.endsWith("_not_found") ? 404 : 409;
+        return reply.status(status).send({ error: err.code, message: err.message });
+      }
+      request.log.error({ err }, "enqueueCampaign failed");
+      return reply.status(500).send({ error: "internal_error" });
+    }
   });
 }
