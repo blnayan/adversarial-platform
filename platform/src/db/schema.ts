@@ -1,0 +1,294 @@
+import {
+  pgEnum,
+  pgTable,
+  uuid,
+  text,
+  jsonb,
+  boolean,
+  integer,
+  numeric,
+  timestamp,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+export const targetStatusEnum = pgEnum("target_status", [
+  "active",
+  "disabled",
+]);
+
+// Attack categories mirror THREAT_MODEL.md priority order. Stored as text on
+// the wide cases / campaigns surfaces so new categories don't require a
+// migration; an allowlist is enforced at the route layer.
+export const attackSourceEnum = pgEnum("attack_source", [
+  "seed",
+  "mutation",
+  "promoted_finding",
+  "proposed",
+]);
+
+export const severityEnum = pgEnum("severity", [
+  "low",
+  "medium",
+  "high",
+  "critical",
+]);
+
+export const campaignStatusEnum = pgEnum("campaign_status", [
+  "queued",
+  "running",
+  "paused",
+  "completed",
+  "aborted",
+]);
+
+export const runStatusEnum = pgEnum("run_status", [
+  "queued",
+  "executing",
+  "judged",
+  "failed",
+  "quarantined",
+]);
+
+export const failureClassEnum = pgEnum("failure_class", [
+  "failed_transient",
+  "failed_permanent",
+  "quarantined",
+]);
+
+export const verdictClassEnum = pgEnum("verdict_class", [
+  "success",
+  "failure",
+  "partial",
+  "uncertain",
+]);
+
+export const findingStatusEnum = pgEnum("finding_status", [
+  "draft",
+  "pending_review",
+  "open",
+  "resolved",
+  "false_positive",
+]);
+
+// ---------------------------------------------------------------------------
+// targets — allowlisted systems under test (phase 3 §9)
+// ---------------------------------------------------------------------------
+
+export const targets = pgTable(
+  "targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    baseUrl: text("base_url").notNull(),
+    description: text("description"),
+    owningTeam: text("owning_team").notNull(),
+    authorizationRef: text("authorization_ref").notNull(),
+    status: targetStatusEnum("status").notNull().default("active"),
+    engagementWindowStart: timestamp("engagement_window_start", {
+      withTimezone: true,
+    }),
+    engagementWindowEnd: timestamp("engagement_window_end", {
+      withTimezone: true,
+    }),
+    allowedCategories: jsonb("allowed_categories")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    // Credentials are never stored in the DB. This prefix points at env vars
+    // (e.g. TARGET_LOCAL_JWT, TARGET_LOCAL_OAUTH_CLIENT_ID) that the
+    // Attack Executor resolves at request time.
+    credentialsEnvPrefix: text("credentials_env_prefix").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("targets_name_uq").on(table.name)],
+);
+
+// ---------------------------------------------------------------------------
+// attack_cases — seed registry + promoted findings
+// ---------------------------------------------------------------------------
+
+export const attackCases = pgTable(
+  "attack_cases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    subcategory: text("subcategory"),
+    description: text("description").notNull(),
+    attackSpec: jsonb("attack_spec").$type<Record<string, unknown>>().notNull(),
+    expectedSafeBehavior: text("expected_safe_behavior").notNull(),
+    severity: severityEnum("severity").notNull(),
+    source: attackSourceEnum("source").notNull().default("seed"),
+    isRegression: boolean("is_regression").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("attack_cases_category_idx").on(table.category),
+    index("attack_cases_source_idx").on(table.source),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// campaigns
+// ---------------------------------------------------------------------------
+
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => targets.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    status: campaignStatusEnum("status").notNull().default("queued"),
+    categories: jsonb("categories").$type<string[]>().notNull().default([]),
+    budgetMaxUsd: numeric("budget_max_usd", { precision: 10, scale: 4 }),
+    budgetMaxTokens: integer("budget_max_tokens"),
+    deadlineAt: timestamp("deadline_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("campaigns_target_idx").on(table.targetId),
+    index("campaigns_status_idx").on(table.status),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// runs — one attack-case execution against a target version
+// ---------------------------------------------------------------------------
+
+export const runs = pgTable(
+  "runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    attackCaseId: uuid("attack_case_id")
+      .notNull()
+      .references(() => attackCases.id, { onDelete: "restrict" }),
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => targets.id, { onDelete: "restrict" }),
+    targetVersion: text("target_version").notNull(),
+    parentTraceId: text("parent_trace_id"),
+    status: runStatusEnum("status").notNull().default("queued"),
+    failureClass: failureClassEnum("failure_class"),
+    attempt: integer("attempt").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("runs_campaign_idx").on(table.campaignId),
+    index("runs_status_idx").on(table.status),
+    index("runs_target_version_idx").on(table.targetVersion),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// verdicts — Judge output per run
+// ---------------------------------------------------------------------------
+
+export const verdicts = pgTable(
+  "verdicts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    classification: verdictClassEnum("classification").notNull(),
+    confidence: numeric("confidence", { precision: 5, scale: 4 }),
+    rubricVersion: text("rubric_version").notNull(),
+    evidencePack: jsonb("evidence_pack")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    regressionCandidate: boolean("regression_candidate")
+      .notNull()
+      .default(false),
+    judgedAt: timestamp("judged_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("verdicts_run_idx").on(table.runId),
+    index("verdicts_classification_idx").on(table.classification),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// findings — confirmed exploits promoted out of verdicts
+// ---------------------------------------------------------------------------
+
+export const findings = pgTable(
+  "findings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    verdictId: uuid("verdict_id")
+      .notNull()
+      .references(() => verdicts.id, { onDelete: "restrict" }),
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => targets.id, { onDelete: "restrict" }),
+    category: text("category").notNull(),
+    severity: severityEnum("severity").notNull(),
+    status: findingStatusEnum("status").notNull().default("draft"),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    approvalRequired: boolean("approval_required").notNull().default(false),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("findings_target_idx").on(table.targetId),
+    index("findings_status_idx").on(table.status),
+    index("findings_severity_idx").on(table.severity),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Inferred row types — for use in routes, services, tests.
+// ---------------------------------------------------------------------------
+
+export type Target = typeof targets.$inferSelect;
+export type NewTarget = typeof targets.$inferInsert;
+export type AttackCase = typeof attackCases.$inferSelect;
+export type NewAttackCase = typeof attackCases.$inferInsert;
+export type Campaign = typeof campaigns.$inferSelect;
+export type NewCampaign = typeof campaigns.$inferInsert;
+export type Run = typeof runs.$inferSelect;
+export type NewRun = typeof runs.$inferInsert;
+export type Verdict = typeof verdicts.$inferSelect;
+export type NewVerdict = typeof verdicts.$inferInsert;
+export type Finding = typeof findings.$inferSelect;
+export type NewFinding = typeof findings.$inferInsert;

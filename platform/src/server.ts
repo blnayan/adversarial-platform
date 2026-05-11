@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import { config } from "./config.js";
+import { registerTargetRoutes } from "./routes/targets.js";
 
 export async function buildServer() {
   const app = Fastify({
@@ -13,6 +14,8 @@ export async function buildServer() {
     service: "agentforge-platform",
     version: "0.0.1",
   }));
+
+  await registerTargetRoutes(app);
 
   return app;
 }

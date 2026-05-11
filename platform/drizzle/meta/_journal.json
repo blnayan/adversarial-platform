@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1778539765813,
+      "tag": "0000_groovy_black_cat",
+      "breakpoints": true
+    }
+  ]
+}

@@ -9,6 +9,7 @@ const EnvSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace"])
     .default("info"),
   PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().url(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);
