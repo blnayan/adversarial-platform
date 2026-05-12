@@ -111,7 +111,7 @@ function MissionGrid({
 
       <MetricTile
         testId="tile-in-flight-runs"
-        href="/runs"
+        href="/operations/campaigns"
         eyebrow="in-flight runs"
         value={overview?.inFlightRuns ?? null}
         sublabel="executor + judge"

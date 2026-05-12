@@ -96,6 +96,7 @@ operator can *do* the thing end-to-end, not just see it.
 | ✅ 5.16 | **Navigation consolidation** | Operations route group (`/operations/{campaigns,coverage,attacks}`) with shared tab layout; cost dashboard absorbed into Watchroom as `<CostBurnPanel>`; old paths 302-redirect; top nav drops from 8 to 5 items. |
 | ✅ 5.17 | **Remove Coverage matrix** | Drop `/operations/coverage`, `GET /coverage`, `getCoverage` helper, Coverage types, SSE invalidations, integration + UI tests; `/coverage` now 302s to `/operations/campaigns`. Reverses slice 5.9 — Operations tabs simplify to Campaigns / Attacks. |
 | ✅ 5.18 | **Finding detail = artifact view** | `/findings/[id]` becomes a read-only forensic surface — attack spec + request/response transcript + judge verdict & evidence pack via new shared `<FindingArtifact>` component reused by `/approvals`. Approve/reject UI removed from the detail page; pending findings show a pointer to `/approvals`. |
+| ✅ 5.19 | **Run detail page** | `/runs/[id]` renders one run's forensics (attack spec + transcript + verdict, or "awaiting judge" when not yet judged); `GET /runs/:id/context` joins run + attackCase + target + campaign. Shared `<RunArtifact>` (renamed from `FindingArtifact`) handles the three forensic blocks across approvals, findings detail, and run detail. |
 
 ---
 

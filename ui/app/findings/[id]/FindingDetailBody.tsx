@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
-import { FindingArtifact } from "@/components/FindingArtifact";
+import { RunArtifact } from "@/components/RunArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -80,7 +80,12 @@ export function FindingDetailBody({ id }: { id: string }) {
           </section>
 
           {ctx.data && (
-            <FindingArtifact context={ctx.data} testidPrefix="finding" />
+            <RunArtifact
+              run={ctx.data.run}
+              verdict={ctx.data.verdict}
+              attackCase={ctx.data.attackCase}
+              testidPrefix="finding"
+            />
           )}
 
           {finding.status === "pending_review" && (

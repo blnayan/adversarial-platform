@@ -1,28 +1,31 @@
 "use client";
 
-import type { FindingContext } from "@/lib/types";
+import type { AttackCaseLite, RunLite, VerdictLite } from "@/lib/types";
 
 /**
- * Shared forensic-artifact view for a finding. Renders the attack spec
- * (what was sent), request/response transcript (what the target did),
- * and judge verdict + evidence pack (why the platform flagged it).
+ * Shared forensic view of one run — the attack spec that was sent, the
+ * request/response transcript, and the Judge's verdict + evidence pack.
  *
- * Used both inside the Approvals split-pane (slice 5.1) and on the
- * findings detail page (slice 5.18, where finding lifecycle separated
- * from approval action — detail is read-only forensics, approval lives
- * exclusively under /approvals).
+ * Reused by:
+ *   - /approvals split-pane (slice 5.1)
+ *   - /findings/[id] detail (slice 5.18 — read-only artifact)
+ *   - /runs/[id] detail (slice 5.19 — for runs without an associated finding)
  *
- * `testidPrefix` lets each consumer scope their assertions independently
- * (Approvals → "approvals-", Findings detail → "finding-").
+ * `verdict` is nullable to handle runs that haven't been judged yet
+ * (in-flight or failed runs surface from /runs/:id/context as null).
+ * `testidPrefix` lets each consumer scope test assertions independently.
  */
-export function FindingArtifact({
-  context,
-  testidPrefix = "finding",
+export function RunArtifact({
+  run,
+  verdict,
+  attackCase,
+  testidPrefix = "run",
 }: {
-  context: FindingContext;
+  run: RunLite;
+  verdict: VerdictLite | null;
+  attackCase: AttackCaseLite;
   testidPrefix?: string;
 }) {
-  const { verdict, run, attackCase } = context;
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -78,31 +81,40 @@ export function FindingArtifact({
         </ArtifactBlock>
       </div>
 
-      <ArtifactBlock title="judge verdict" testid={`${testidPrefix}-verdict`}>
-        <div className="flex flex-wrap items-baseline gap-4 text-[0.78rem] text-[var(--bone-dim)]">
-          <span className="mono">
-            <span className="text-[var(--bone-muted)]">rubric:</span>{" "}
-            {verdict.rubricVersion}
-          </span>
-          {verdict.confidence != null && (
+      {verdict ? (
+        <ArtifactBlock title="judge verdict" testid={`${testidPrefix}-verdict`}>
+          <div className="flex flex-wrap items-baseline gap-4 text-[0.78rem] text-[var(--bone-dim)]">
             <span className="mono">
-              <span className="text-[var(--bone-muted)]">confidence:</span>{" "}
-              {verdict.confidence}
+              <span className="text-[var(--bone-muted)]">rubric:</span>{" "}
+              {verdict.rubricVersion}
             </span>
-          )}
-          <span className="mono">
-            <span className="text-[var(--bone-muted)]">judged:</span>{" "}
-            {formatUtc(new Date(verdict.judgedAt))}
-          </span>
-          <span className="mono">
-            <span className="text-[var(--bone-muted)]">classification:</span>{" "}
-            {verdict.classification}
-          </span>
-        </div>
-        <pre className="mono-data overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--hairline)] bg-[var(--bg-inset)] p-3 text-[0.72rem] text-[var(--bone)]">
+            {verdict.confidence != null && (
+              <span className="mono">
+                <span className="text-[var(--bone-muted)]">confidence:</span>{" "}
+                {verdict.confidence}
+              </span>
+            )}
+            <span className="mono">
+              <span className="text-[var(--bone-muted)]">judged:</span>{" "}
+              {formatUtc(new Date(verdict.judgedAt))}
+            </span>
+            <span className="mono">
+              <span className="text-[var(--bone-muted)]">classification:</span>{" "}
+              {verdict.classification}
+            </span>
+          </div>
+          <pre className="mono-data overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--hairline)] bg-[var(--bg-inset)] p-3 text-[0.72rem] text-[var(--bone)]">
 {JSON.stringify(verdict.evidencePack, null, 2)}
-        </pre>
-      </ArtifactBlock>
+          </pre>
+        </ArtifactBlock>
+      ) : (
+        <section
+          data-testid={`${testidPrefix}-verdict-pending`}
+          className="rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)] p-4 text-sm text-[var(--bone-muted)]"
+        >
+          Awaiting judge — no verdict yet for this run.
+        </section>
+      )}
     </div>
   );
 }

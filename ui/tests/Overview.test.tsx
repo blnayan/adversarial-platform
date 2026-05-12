@@ -139,7 +139,10 @@ describe("DashboardPage (mission control)", () => {
       "href",
       "/operations/campaigns",
     );
-    expect(runsTile.querySelector("a")).toHaveAttribute("href", "/runs");
+    expect(runsTile.querySelector("a")).toHaveAttribute(
+      "href",
+      "/operations/campaigns",
+    );
     expect(approvalsTile.querySelector("a")).toHaveAttribute(
       "href",
       "/approvals",

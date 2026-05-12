@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FindingArtifact } from "@/components/FindingArtifact";
+import { RunArtifact } from "@/components/RunArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, approveFinding, getFindingContext, listFindings } from "@/lib/api";
 import { useOperator } from "@/lib/operator";
@@ -359,7 +359,12 @@ function ContextBody({
         <p className="text-sm text-[var(--bone-dim)]">{finding.summary}</p>
       </header>
 
-      <FindingArtifact context={ctx} testidPrefix="approvals" />
+      <RunArtifact
+        run={ctx.run}
+        verdict={ctx.verdict}
+        attackCase={ctx.attackCase}
+        testidPrefix="approvals"
+      />
 
       <section
         aria-label="decide"

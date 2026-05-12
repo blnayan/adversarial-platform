@@ -140,6 +140,23 @@ export interface FindingContext {
   target: TargetLite;
 }
 
+// Slice 5.19 — run-level forensic context. Mirrors FindingContext but
+// without the finding (a run doesn't always have one) and with a slim
+// campaign breadcrumb. `verdict` is null when the run isn't yet judged.
+export interface CampaignLite {
+  id: string;
+  name: string;
+  status: string;
+}
+
+export interface RunContext {
+  run: RunLite;
+  verdict: VerdictLite | null;
+  attackCase: AttackCaseLite;
+  target: TargetLite;
+  campaign: CampaignLite;
+}
+
 // Reproduce action — slice 5.7. The server returns a slim snapshot of the
 // original verdict so the UI can diff without re-fetching context; the
 // new run is the full row (executor returns it that way); the new verdict

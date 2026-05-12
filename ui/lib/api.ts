@@ -11,6 +11,7 @@ import type {
   FindingStatus,
   Overview,
   ReproduceResult,
+  RunContext,
   Severity,
   TargetRow,
   TargetsList,
@@ -200,6 +201,10 @@ export async function getFindingContext(id: string): Promise<FindingContext> {
   return request<FindingContext>(
     `/api/findings/${encodeURIComponent(id)}/context`,
   );
+}
+
+export async function getRunContext(id: string): Promise<RunContext> {
+  return request<RunContext>(`/api/runs/${encodeURIComponent(id)}/context`);
 }
 
 export async function getFinding(id: string): Promise<Finding> {

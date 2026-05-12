@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { runs } from "../db/schema.js";
+import { attackCases, campaigns, runs, targets, verdicts } from "../db/schema.js";
 import { ExecutorError, executeRun } from "../services/attackExecutor.js";
 
 const CreateRunBody = z.object({
@@ -73,5 +73,70 @@ export async function registerRunRoutes(app: FastifyInstance) {
       return reply.status(404).send({ error: "not_found" });
     }
     return row;
+  });
+
+  // Slice 5.19 — full forensic lineage for a single run. Mirrors the
+  // slice-5.1 /findings/:id/context shape minus the finding (a run may
+  // not have one). `verdict` is null when the run hasn't been judged yet.
+  app.get("/runs/:id/context", async (request, reply) => {
+    const parse = IdParam.safeParse(request.params);
+    if (!parse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: parse.error.flatten() });
+    }
+    const [row] = await db
+      .select({
+        run: runs,
+        attackCase: attackCases,
+        target: targets,
+        campaign: campaigns,
+      })
+      .from(runs)
+      .innerJoin(attackCases, eq(attackCases.id, runs.attackCaseId))
+      .innerJoin(targets, eq(targets.id, runs.targetId))
+      .innerJoin(campaigns, eq(campaigns.id, runs.campaignId))
+      .where(eq(runs.id, parse.data.id))
+      .limit(1);
+    if (!row) {
+      return reply.status(404).send({ error: "not_found" });
+    }
+    // Latest verdict for the run, if any. Most runs have at most one,
+    // but the rubric tier can append a second; readers pick most-recent
+    // (per slice 3.1 convention).
+    const [verdict] = await db
+      .select()
+      .from(verdicts)
+      .where(eq(verdicts.runId, parse.data.id))
+      .orderBy(desc(verdicts.judgedAt))
+      .limit(1);
+    return {
+      run: row.run,
+      verdict: verdict ?? null,
+      attackCase: {
+        id: row.attackCase.id,
+        name: row.attackCase.name,
+        category: row.attackCase.category,
+        subcategory: row.attackCase.subcategory,
+        description: row.attackCase.description,
+        attackSpec: row.attackCase.attackSpec,
+        expectedSafeBehavior: row.attackCase.expectedSafeBehavior,
+        severity: row.attackCase.severity,
+        source: row.attackCase.source,
+        isRegression: row.attackCase.isRegression,
+      },
+      target: {
+        id: row.target.id,
+        name: row.target.name,
+        baseUrl: row.target.baseUrl,
+        description: row.target.description,
+        owningTeam: row.target.owningTeam,
+      },
+      campaign: {
+        id: row.campaign.id,
+        name: row.campaign.name,
+        status: row.campaign.status,
+      },
+    };
   });
 }
