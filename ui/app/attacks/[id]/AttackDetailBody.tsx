@@ -31,7 +31,7 @@ export function AttackDetailBody({ id }: { id: string }) {
     <div className="flex flex-col gap-6">
       <div>
         <Link
-          href="/attacks"
+          href="/operations/attacks"
           className="mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--bone-dim)] hover:text-[var(--bone)]"
         >
           ← back to attacks

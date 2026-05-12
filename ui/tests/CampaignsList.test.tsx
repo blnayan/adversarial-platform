@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import CampaignsPage from "@/app/campaigns/page";
+import CampaignsPage from "@/app/operations/campaigns/page";
 import type { CampaignsList } from "@/lib/types";
 
 function wrap(ui: React.ReactNode) {

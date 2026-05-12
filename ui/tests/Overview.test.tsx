@@ -42,18 +42,64 @@ const overview: Overview = {
   asOf: "2026-05-12T12:00:30.000Z",
 };
 
+// Slice 5.16 mounted <CostBurnPanel> on the Watchroom, so the dashboard
+// fires both /api/overview AND /api/costs/summary. The route-aware mock
+// keeps each query satisfied with shape-correct data.
+function mockOverviewAndCost(
+  overviewOverride: Partial<Overview> = {},
+  overviewStatus: number = 200,
+) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url = typeof input === "string" ? input : (input as Request).url;
+    if (url.endsWith("/api/overview")) {
+      if (overviewStatus !== 200) {
+        return Promise.resolve(
+          new Response("upstream down", { status: overviewStatus }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ ...overview, ...overviewOverride }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    }
+    if (url.endsWith("/api/costs/summary")) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            window: {
+              since: "2026-05-12T00:00:00.000Z",
+              until: "2026-05-12T23:59:59.999Z",
+            },
+            totals: { callCount: 0, costUsd: 0, tokens: 0, callsWithoutPricing: 0 },
+            byAgent: {},
+            byModel: {},
+            daily: [
+              { date: "2026-05-06", costUsd: 0, callCount: 0 },
+              { date: "2026-05-07", costUsd: 0, callCount: 0 },
+              { date: "2026-05-08", costUsd: 0, callCount: 0 },
+              { date: "2026-05-09", costUsd: 0, callCount: 0 },
+              { date: "2026-05-10", costUsd: 0, callCount: 0 },
+              { date: "2026-05-11", costUsd: 0, callCount: 0 },
+              { date: "2026-05-12", costUsd: 0, callCount: 0 },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    }
+    return Promise.resolve(new Response("not mocked: " + url, { status: 500 }));
+  });
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("DashboardPage (mission control)", () => {
   it("renders the four mission-control tiles backed by /api/overview", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(overview), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-    );
+    mockOverviewAndCost();
 
     wrap(<DashboardPage />);
 
@@ -76,12 +122,7 @@ describe("DashboardPage (mission control)", () => {
   });
 
   it("links each tile to its detail page so the operator can drill in", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(overview), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-    );
+    mockOverviewAndCost();
 
     wrap(<DashboardPage />);
 
@@ -96,23 +137,23 @@ describe("DashboardPage (mission control)", () => {
 
     expect(campaignsTile.querySelector("a")).toHaveAttribute(
       "href",
-      "/campaigns",
+      "/operations/campaigns",
     );
     expect(runsTile.querySelector("a")).toHaveAttribute("href", "/runs");
     expect(approvalsTile.querySelector("a")).toHaveAttribute(
       "href",
       "/approvals",
     );
-    expect(spendTile.querySelector("a")).toHaveAttribute("href", "/cost");
+    // Cost burn panel lives on this page now (slice 5.16) — tile anchors
+    // down to it rather than navigating to a separate route.
+    expect(spendTile.querySelector("a")).toHaveAttribute(
+      "href",
+      "#cost-burn-panel",
+    );
   });
 
   it("renders the recent-verdicts ticker with classification + category + target", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(overview), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
-    );
+    mockOverviewAndCost();
 
     wrap(<DashboardPage />);
 
@@ -129,12 +170,7 @@ describe("DashboardPage (mission control)", () => {
   });
 
   it("falls back to a clearly-labeled empty state when the feed is empty", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({ ...overview, recentVerdicts: [] } satisfies Overview),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
-    );
+    mockOverviewAndCost({ recentVerdicts: [] });
 
     wrap(<DashboardPage />);
     expect(
@@ -143,9 +179,7 @@ describe("DashboardPage (mission control)", () => {
   });
 
   it("surfaces an actionable error banner when /api/overview fails", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response("upstream down", { status: 500 }),
-    );
+    mockOverviewAndCost({}, 500);
 
     wrap(<DashboardPage />);
 
@@ -154,5 +188,13 @@ describe("DashboardPage (mission control)", () => {
         /platform api|control plane/i,
       );
     });
+  });
+
+  it("mounts the cost burn panel below the verdicts feed", async () => {
+    mockOverviewAndCost();
+
+    wrap(<DashboardPage />);
+
+    expect(await screen.findByTestId("cost-burn-panel")).toBeInTheDocument();
   });
 });

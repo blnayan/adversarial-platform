@@ -10,10 +10,10 @@ vi.mock("next/navigation", () => ({
     refresh: vi.fn(),
   }),
   useSearchParams: () => new URLSearchParams(""),
-  usePathname: () => "/cost",
+  usePathname: () => "/",
 }));
 
-import CostPage from "@/app/cost/page";
+import { CostBurnPanel } from "@/components/CostBurnPanel";
 
 function wrap(ui: React.ReactNode) {
   const client = new QueryClient({
@@ -110,10 +110,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("CostPage (slice 5.10)", () => {
+describe("CostBurnPanel (slice 5.16)", () => {
   it("renders per-role rows with $ amounts and call counts", async () => {
     mockFetch();
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     const roleSection = await screen.findByTestId("cost-by-role");
     expect(
@@ -129,7 +129,7 @@ describe("CostPage (slice 5.10)", () => {
 
   it("renders per-model rows sorted by spend descending", async () => {
     mockFetch();
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     const modelSection = await screen.findByTestId("cost-by-model");
     const rows = within(modelSection).getAllByTestId(/^model-row-/);
@@ -147,7 +147,7 @@ describe("CostPage (slice 5.10)", () => {
       todaySpendUsd: 0.42,
       budgetMaxUsd: 1.0,
     }));
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     const meter = await screen.findByTestId("budget-meter");
     expect(meter).toHaveAttribute("data-tone", "phosphor");
@@ -158,7 +158,7 @@ describe("CostPage (slice 5.10)", () => {
       todaySpendUsd: 0.9,
       budgetMaxUsd: 1.0,
     }));
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     const meter = await screen.findByTestId("budget-meter");
     expect(meter).toHaveAttribute("data-tone", "amber");
@@ -169,7 +169,7 @@ describe("CostPage (slice 5.10)", () => {
       todaySpendUsd: 1.2,
       budgetMaxUsd: 1.0,
     }));
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     const meter = await screen.findByTestId("budget-meter");
     expect(meter).toHaveAttribute("data-tone", "crimson");
@@ -177,7 +177,7 @@ describe("CostPage (slice 5.10)", () => {
 
   it("renders a 7-day sparkline as an inline SVG with one bar per day", async () => {
     mockFetch();
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     const spark = await screen.findByTestId("weekly-sparkline");
     expect(spark.tagName.toLowerCase()).toBe("svg");
@@ -204,7 +204,7 @@ describe("CostPage (slice 5.10)", () => {
         { date: "2026-05-12", costUsd: 0, callCount: 0 },
       ],
     });
-    wrap(<CostPage />);
+    wrap(<CostBurnPanel />);
 
     expect(await screen.findByText(/no llm activity/i)).toBeInTheDocument();
   });

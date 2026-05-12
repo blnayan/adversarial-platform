@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/attacks",
 }));
 
-import AttacksCatalogPage from "@/app/attacks/page";
+import AttacksCatalogPage from "@/app/operations/attacks/page";
 import { AttackDetailBody } from "@/app/attacks/[id]/AttackDetailBody";
 
 function wrap(ui: React.ReactNode) {

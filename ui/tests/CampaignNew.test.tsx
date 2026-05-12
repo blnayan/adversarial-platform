@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/campaigns/new",
 }));
 
-import CampaignNewPage from "@/app/campaigns/new/page";
+import CampaignNewPage from "@/app/operations/campaigns/new/page";
 
 function wrap(ui: React.ReactNode) {
   const client = new QueryClient({
@@ -371,7 +371,7 @@ describe("CampaignNewPage", () => {
 });
 
 describe("CampaignsPage new-campaign link", () => {
-  it("renders a + new campaign button linking to /campaigns/new", async () => {
+  it("renders a + new campaign button linking to /operations/campaigns/new", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ campaigns: [] }), {
         status: 200,
@@ -379,11 +379,11 @@ describe("CampaignsPage new-campaign link", () => {
       }),
     );
 
-    const { default: CampaignsPage } = await import("@/app/campaigns/page");
+    const { default: CampaignsPage } = await import("@/app/operations/campaigns/page");
     wrap(<CampaignsPage />);
 
     const link = await screen.findByRole("link", { name: /new campaign/i });
-    expect(link).toHaveAttribute("href", "/campaigns/new");
+    expect(link).toHaveAttribute("href", "/operations/campaigns/new");
     // Cover within() to silence the import.
     void within(link);
   });

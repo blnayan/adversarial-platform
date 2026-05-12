@@ -241,7 +241,7 @@ function Cell({ cell, targetName }: { cell: CoverageCell; targetName: string }) 
         </span>
       </Link>
       <Link
-        href={`/campaigns/new?targetId=${encodeURIComponent(
+        href={`/operations/campaigns/new?targetId=${encodeURIComponent(
           cell.targetId,
         )}&category=${encodeURIComponent(cell.category)}`}
         data-testid={`seed-campaign-${cell.targetId}-${cell.category}`}

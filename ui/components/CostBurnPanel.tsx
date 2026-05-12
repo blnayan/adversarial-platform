@@ -1,22 +1,19 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
-import { PageHeader } from "@/components/PageHeader";
+import { useMemo } from "react";
 import { getCostSummary, getOverview } from "@/lib/api";
-import type {
-  CostBreakdown,
-  CostDailyPoint,
-  CostSummary,
-} from "@/lib/types";
+import type { CostBreakdown, CostDailyPoint } from "@/lib/types";
 
 /**
- * Slice 5.10 — Cost dashboard.
+ * Cost burn panel — extracted from the slice-5.10 /cost page so the
+ * Watchroom can host the operational view as a section without keeping
+ * a dedicated route. Push-driven via `["cost"]` SSE invalidations.
  *
- * Visualizes per-role + per-model burn for today plus a 7-day sparkline
- * and a today-vs-budget meter. Push-driven via `["cost"]` invalidations
- * (slice 5.2 SSE bus); no polling.
+ * Renders four parts: today-vs-budget strip, per-role burn, per-model
+ * burn, and a 7-day sparkline. Owns its own queries (no props).
  */
+
 type MeterTone = "phosphor" | "amber" | "crimson";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -30,7 +27,7 @@ const ROLE_ACCENT: Record<string, string> = {
   documentation: "var(--amber)",
 };
 
-export default function CostPage() {
+export function CostBurnPanel() {
   const { data: cost, isLoading, error } = useQuery({
     queryKey: ["cost"],
     queryFn: getCostSummary,
@@ -41,8 +38,24 @@ export default function CostPage() {
   });
 
   return (
-    <div className="flex flex-col gap-6">
-      <Header window={cost?.window ?? null} loading={isLoading} />
+    <section
+      id="cost-burn-panel"
+      data-testid="cost-burn-panel"
+      className="flex flex-col gap-4 scroll-mt-24"
+    >
+      <header className="flex items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-3">
+        <h2 className="flex items-baseline gap-3">
+          <span className="text-xl font-semibold tracking-tight text-[var(--bone)]">
+            Burn rate
+          </span>
+          <span className="mono text-[0.68rem] uppercase tracking-[0.22em] text-[var(--bone-muted)]">
+            cost · today + week
+          </span>
+        </h2>
+        <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
+          {isLoading ? "loading…" : "push-driven · llm_calls"}
+        </span>
+      </header>
 
       {error && (
         <p
@@ -76,40 +89,7 @@ export default function CostPage() {
           <WeekPanel daily={cost.daily} />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/* ─── header strip ───────────────────────────────────────────────── */
-
-function Header({
-  window,
-  loading,
-}: {
-  window: CostSummary["window"] | null;
-  loading: boolean;
-}) {
-  const [now, setNow] = useState<string>(() => formatUtc(new Date()));
-  useEffect(() => {
-    const id = setInterval(() => setNow(formatUtc(new Date())), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  return (
-    <PageHeader title="Burn rate" eyebrow="cost · today + week">
-      <div className="flex items-baseline gap-2">
-        <span className="eyebrow-small">UTC</span>
-        <span className="mono-data text-base text-[var(--bone)]">{now}</span>
-      </div>
-      <div className="flex items-baseline gap-2">
-        <span className="eyebrow-small">
-          {loading ? "loading…" : "window since"}
-        </span>
-        <span className="mono-data text-sm text-[var(--bone-dim)]">
-          {window ? formatUtc(new Date(window.since)) : "—"}
-        </span>
-      </div>
-    </PageHeader>
+    </section>
   );
 }
 
@@ -145,22 +125,18 @@ function BudgetStrip({
       className="tile rounded-sm p-5 flex flex-col gap-4"
     >
       <header className="flex items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-3">
-        <span className="eyebrow text-[0.9rem]">‹ today vs. budget ›</span>
-        <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
-          push-driven · llm_calls
-        </span>
+        <span className="eyebrow text-[0.9rem]">today vs. budget</span>
       </header>
 
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-12 md:col-span-5 flex flex-col gap-2">
           <span className="eyebrow-small">today's spend</span>
-          <span
-            className="mono-data text-[3.6rem] leading-[0.85] tracking-[-0.03em] text-[var(--bone)]"
-          >
+          <span className="mono-data text-[3.6rem] leading-[0.85] tracking-[-0.03em] text-[var(--bone)]">
             ${todaySpendUsd.toFixed(2)}
           </span>
           <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
-            {callCount} call{callCount === 1 ? "" : "s"} · {tokens.toLocaleString("en-US")} tokens
+            {callCount} call{callCount === 1 ? "" : "s"} ·{" "}
+            {tokens.toLocaleString("en-US")} tokens
             {callsWithoutPricing > 0 && (
               <> · {callsWithoutPricing} unpriced</>
             )}
@@ -181,9 +157,7 @@ function BudgetStrip({
                   : `${(pct * 100).toFixed(1)}% of cap`}
               </span>
               <span>
-                {budgetMaxUsd != null
-                  ? `cap $${budgetMaxUsd.toFixed(2)}`
-                  : "—"}
+                {budgetMaxUsd != null ? `cap $${budgetMaxUsd.toFixed(2)}` : "—"}
               </span>
             </div>
             {pct !== null && (
@@ -199,10 +173,10 @@ function BudgetStrip({
                 }}
               >
                 {tone === "crimson"
-                  ? "‹ budget exceeded — pause something ›"
+                  ? "budget exceeded — pause something"
                   : tone === "amber"
-                    ? "‹ approaching cap — monitor ›"
-                    : "‹ within tolerance ›"}
+                    ? "approaching cap — monitor"
+                    : "within tolerance"}
               </span>
             )}
           </div>
@@ -215,7 +189,8 @@ function BudgetStrip({
 function Meter({ pct, tone }: { pct: number; tone: MeterTone }) {
   const cells = Array.from({ length: 20 }, (_, i) => i);
   const lit = Math.min(20, Math.round(Math.min(1, pct) * 20));
-  const cellClass = tone === "crimson" ? "over" : tone === "amber" ? "warn" : "on";
+  const cellClass =
+    tone === "crimson" ? "over" : tone === "amber" ? "warn" : "on";
   return (
     <div className="meter" aria-hidden>
       {cells.map((i) => (
@@ -234,16 +209,11 @@ function ByRolePanel({
   byAgent: Record<string, CostBreakdown>;
   totalCostUsd: number;
 }) {
-  // Render a stable canonical order so today's empty roles still show
-  // as zero rows (operators expect three known agents).
   const canonical = ["red_team_mutator", "judge_rubric", "documentation"];
   const extras = Object.keys(byAgent).filter((r) => !canonical.includes(r));
   const roles = [...canonical, ...extras];
 
-  const maxCost = Math.max(
-    0,
-    ...roles.map((r) => byAgent[r]?.costUsd ?? 0),
-  );
+  const maxCost = Math.max(0, ...roles.map((r) => byAgent[r]?.costUsd ?? 0));
 
   return (
     <section
@@ -251,7 +221,7 @@ function ByRolePanel({
       className="col-span-12 lg:col-span-6 tile rounded-sm p-5 flex flex-col gap-4"
     >
       <header className="flex items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-3">
-        <span className="eyebrow text-[0.9rem]">‹ per-role burn ›</span>
+        <span className="eyebrow text-[0.9rem]">per-role burn</span>
         <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
           $ · share · calls
         </span>
@@ -323,7 +293,7 @@ function ByModelPanel({
       className="col-span-12 lg:col-span-6 tile rounded-sm p-5 flex flex-col gap-4"
     >
       <header className="flex items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-3">
-        <span className="eyebrow text-[0.9rem]">‹ per-model burn ›</span>
+        <span className="eyebrow text-[0.9rem]">per-model burn</span>
         <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
           most expensive first
         </span>
@@ -354,9 +324,7 @@ function ByModelPanel({
                 </div>
                 <BarTrack pct={barPct} accent="var(--phosphor)" />
                 <div className="mono flex items-baseline justify-between text-[0.68rem] text-[var(--bone-muted)]">
-                  <span>
-                    {(pct * 100).toFixed(1)}% of total
-                  </span>
+                  <span>{(pct * 100).toFixed(1)}% of total</span>
                   <span>
                     {row.callCount} call{row.callCount === 1 ? "" : "s"} ·{" "}
                     {row.tokens.toLocaleString("en-US")} tok
@@ -401,7 +369,7 @@ function WeekPanel({ daily }: { daily: CostDailyPoint[] }) {
       className="col-span-12 tile rounded-sm p-5 flex flex-col gap-4"
     >
       <header className="flex items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-3">
-        <span className="eyebrow text-[0.9rem]">‹ 7-day burn ›</span>
+        <span className="eyebrow text-[0.9rem]">7-day burn</span>
         <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
           daily totals · UTC
         </span>
@@ -439,7 +407,6 @@ function Sparkline({ daily }: { daily: CostDailyPoint[] }) {
       preserveAspectRatio="none"
       className="h-32 w-full"
     >
-      {/* Horizontal gridline at top */}
       <line
         x1={padding}
         x2={W - padding}
@@ -458,7 +425,7 @@ function Sparkline({ daily }: { daily: CostDailyPoint[] }) {
         strokeWidth={1}
       />
       {daily.map((d, i) => {
-        const h = max > 0 ? ((d.costUsd / max) * (H - padding * 2)) : 0;
+        const h = max > 0 ? (d.costUsd / max) * (H - padding * 2) : 0;
         const x = padding + i * (barW + gap);
         const y = H - padding - h;
         const isToday = i === daily.length - 1;
@@ -488,15 +455,7 @@ function Sparkline({ daily }: { daily: CostDailyPoint[] }) {
 
 /* ─── helpers ────────────────────────────────────────────────────── */
 
-function formatUtc(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(
-    d.getUTCDate(),
-  )} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-}
-
 function shortDate(iso: string): string {
-  // iso is YYYY-MM-DD
   const [, m, d] = iso.split("-");
   return `${m}/${d}`;
 }

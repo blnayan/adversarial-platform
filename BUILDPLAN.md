@@ -93,6 +93,7 @@ operator can *do* the thing end-to-end, not just see it.
 | ⬜ 5.13 | **Command palette** | ⌘K opens a palette covering page navigation plus parameterized commands ("start campaign X", "approve filtered findings"). |
 | ⬜ 5.14 | **Audit log drawer** | A right-side drawer lists approval / campaign-control / kill-switch events from a new `audit_log` table with actor + timestamp. |
 | ⬜ 5.15 | **Reports + share links** | `/reports` lists documented findings with one-click PDF export and a read-only share-token route (`/r/:token`) that renders the report without auth. |
+| ✅ 5.16 | **Navigation consolidation** | Operations route group (`/operations/{campaigns,coverage,attacks}`) with shared tab layout; cost dashboard absorbed into Watchroom as `<CostBurnPanel>`; old paths 302-redirect; top nav drops from 8 to 5 items. |
 
 ---
 

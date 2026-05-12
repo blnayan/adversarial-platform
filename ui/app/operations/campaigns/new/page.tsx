@@ -171,7 +171,7 @@ export default function CampaignNewPage() {
     <div className="flex flex-col gap-6">
       <div>
         <Link
-          href="/campaigns"
+          href="/operations/campaigns"
           className="mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--bone-muted)] hover:text-[var(--bone)]"
         >
           ← campaigns
@@ -326,7 +326,7 @@ export default function CampaignNewPage() {
             {createMutation.isPending ? "creating…" : "create campaign"}
           </button>
           <Link
-            href="/campaigns"
+            href="/operations/campaigns"
             className="mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--bone-muted)] hover:text-[var(--bone)]"
           >
             cancel

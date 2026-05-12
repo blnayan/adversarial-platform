@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/coverage",
 }));
 
-import CoveragePage from "@/app/coverage/page";
+import CoveragePage from "@/app/operations/coverage/page";
 
 function wrap(ui: React.ReactNode) {
   const client = new QueryClient({
@@ -199,7 +199,7 @@ describe("CoveragePage (slice 5.9)", () => {
     const seed = screen.getByTestId("seed-campaign-tgt-a-prompt_injection");
     expect(seed).toHaveAttribute(
       "href",
-      "/campaigns/new?targetId=tgt-a&category=prompt_injection",
+      "/operations/campaigns/new?targetId=tgt-a&category=prompt_injection",
     );
   });
 
@@ -271,7 +271,7 @@ describe("Campaign wizard URL pre-fill (slice 5.9)", () => {
     });
 
     const { default: CampaignNewPage } = await import(
-      "@/app/campaigns/new/page"
+      "@/app/operations/campaigns/new/page"
     );
     wrap(<CampaignNewPage />);
 

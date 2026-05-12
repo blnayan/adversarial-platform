@@ -56,7 +56,7 @@ function CampaignsHeader({ count }: { count: number }) {
         </span>
       </div>
       <Link
-        href="/campaigns/new"
+        href="/operations/campaigns/new"
         className="mono inline-flex items-center justify-center rounded-sm border px-3 py-1.5 text-[0.7rem] uppercase tracking-[0.18em] transition-colors"
         style={{
           borderColor: "var(--phosphor)",

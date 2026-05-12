@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CostBurnPanel } from "@/components/CostBurnPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { getOverview } from "@/lib/api";
 import type { Overview, RecentVerdict, Severity, VerdictClass } from "@/lib/types";
@@ -38,6 +39,8 @@ export default function DashboardPage() {
       )}
 
       <RecentVerdictsPanel overview={data ?? null} />
+
+      <CostBurnPanel />
     </div>
   );
 }
@@ -98,7 +101,7 @@ function MissionGrid({
 
       <MetricTile
         testId="tile-active-campaigns"
-        href="/campaigns"
+        href="/operations/campaigns"
         eyebrow="active campaigns"
         value={overview?.activeCampaigns ?? null}
         sublabel="queued + running"
@@ -118,7 +121,7 @@ function MissionGrid({
 
       <SpendTile
         testId="tile-today-spend"
-        href="/cost"
+        href="#cost-burn-panel"
         spendUsd={overview?.todaySpendUsd ?? null}
         budgetUsd={overview?.budgetMaxUsd ?? null}
         isLoading={isLoading}

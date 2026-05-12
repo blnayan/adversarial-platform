@@ -61,13 +61,10 @@ function TopBar() {
         </div>
         <nav className="hidden flex-wrap items-center gap-6 md:flex">
           <NavLink href="/" label="Overview" />
-          <NavLink href="/findings" label="Findings" />
           <NavLink href="/approvals" label="Approvals" />
-          <NavLink href="/campaigns" label="Campaigns" />
-          <NavLink href="/attacks" label="Attacks" />
-          <NavLink href="/coverage" label="Coverage" />
+          <NavLink href="/findings" label="Findings" />
+          <NavLink href="/operations" label="Operations" />
           <NavLink href="/targets" label="Targets" />
-          <NavLink href="/cost" label="Cost" />
         </nav>
         <div className="flex items-center gap-2 chrome">
           <span className="indicator-live" aria-hidden />
