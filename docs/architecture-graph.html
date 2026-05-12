@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AgentForge — Architecture &amp; Model Layout</title>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: "base",
+        themeVariables: {
+          background: "#0c0905",
+          primaryColor: "#1a1208",
+          primaryBorderColor: "#c9a14a",
+          primaryTextColor: "#fff3cf",
+          secondaryColor: "#1a1208",
+          tertiaryColor: "#0c0905",
+          lineColor: "#c9a14a",
+          fontFamily:
+            "'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif",
+          fontSize: "14px",
+          edgeLabelBackground: "#0c0905",
+          clusterBkg: "transparent",
+          clusterBorder: "#3a2f1a",
+          titleColor: "#fff3cf",
+        },
+        flowchart: { htmlLabels: true, curve: "basis", nodeSpacing: 60, rankSpacing: 70 },
+      });
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      html,
+      body {
+        background: #0c0905;
+        color: #fff3cf;
+      }
+      body {
+        font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system,
+          sans-serif;
+        max-width: 1180px;
+        margin: 2.5rem auto 4rem;
+        padding: 0 1.25rem;
+        line-height: 1.55;
+      }
+      h1 {
+        font-size: 1.75rem;
+        margin-bottom: 0.25rem;
+        color: #fff3cf;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .subtitle {
+        color: #a18854;
+        margin: 0 0 2rem;
+        font-style: italic;
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin-top: 2.75rem;
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #c9a14a;
+        font-weight: 600;
+      }
+      p {
+        color: #d6c79a;
+      }
+      code {
+        background: #1a1208;
+        color: #fff3cf;
+        padding: 0.05em 0.35em;
+        border-radius: 3px;
+        font-size: 0.9em;
+        border: 1px solid #3a2f1a;
+      }
+      .diagram {
+        background: #0c0905;
+        border: 1px solid #3a2f1a;
+        border-radius: 12px;
+        padding: 1.5rem 0.5rem;
+        margin: 0.75rem 0;
+        overflow-x: auto;
+      }
+      .mermaid {
+        display: flex;
+        justify-content: center;
+      }
+      .footnote {
+        margin-top: 1rem;
+        text-align: center;
+        font-style: italic;
+        color: #a18854;
+        font-size: 0.95rem;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 1.75rem;
+        font-size: 0.85rem;
+        margin: 0.75rem 0 0;
+        color: #d6c79a;
+        justify-content: center;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .legend i {
+        display: inline-block;
+        width: 22px;
+        height: 14px;
+        border-radius: 3px;
+        background: transparent;
+      }
+      .legend i.untrusted {
+        border: 2px solid #d24545;
+      }
+      .legend i.gate {
+        border: 2px solid #c9a14a;
+      }
+      .legend i.trusted {
+        border: 2px solid #c9a14a;
+      }
+      .legend i.medium {
+        border: 2px solid #e57a2f;
+      }
+      .legend i.human {
+        border: 2px dashed #c9a14a;
+      }
+      .docnote {
+        margin-top: 3.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid #3a2f1a;
+        font-size: 0.85rem;
+        color: #6c5a36;
+      }
+      /* Mermaid node typography tweaks. */
+      .mermaid .node .label .nodeLabel {
+        color: #fff3cf !important;
+      }
+      .mermaid .edgeLabel {
+        background-color: #0c0905 !important;
+        color: #d6c79a !important;
+        font-style: italic;
+        font-size: 12px !important;
+      }
+      .mermaid .nodeLabel b {
+        font-size: 1.05em;
+        letter-spacing: 0.01em;
+      }
+      .mermaid .nodeLabel i {
+        color: #d6c79a;
+        font-size: 0.85em;
+        font-style: italic;
+        opacity: 0.9;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>AgentForge — Architecture &amp; Model Layout</h1>
+    <p class="subtitle">
+      Multi-agent runtime topology with model assignments per role.
+      Source of truth: <code>ARCHITECTURE.md</code>.
+    </p>
+
+    <h2>Agent topology + trust gates</h2>
+    <p>
+      Five operational agents plus the Clinical Co-Pilot target and the
+      human approval gate. Trust labels follow
+      <code>ARCHITECTURE.md</code>: <em>UNTRUSTED</em> output from the Red
+      Team must pass the Attack Executor's pre-execution content filter
+      (<em>GATE</em>); the Judge produces <em>TRUSTED-LABEL</em> verdicts;
+      the Documentation Agent's narrative is <em>MEDIUM</em>-trust LLM
+      polish on a deterministic skeleton; critical-severity findings
+      gate at the <em>human reviewer</em> before filing.
+    </p>
+    <div class="diagram">
+      <div class="mermaid">
+flowchart TD
+    orch["<b>Orchestrator</b><br/><i>Deterministic · HIGH</i>"]
+    redTeam["<b>Red Team</b><br/><i>DeepSeek V3 + Kimi K2 fallback · UNTRUSTED</i>"]
+    executor["<b>Executor</b><br/><i>Deterministic · GATE</i>"]
+    judge["<b>Judge</b><br/><i>Deterministic + GPT-4o-mini rubric · TRUSTED-LABEL</i>"]
+    sut[/"<b>Clinical Co-Pilot (System Under Test)</b><br/><i>OpenEMR /agent · target_version recorded per run</i>"/]
+    docs["<b>Documentation</b><br/><i>Haiku 4.5 routine / Sonnet 4.6 critical · MEDIUM</i>"]
+    human{{"<b>Human Reviewer</b><br/><i>critical OR cross-patient · approval gate</i>"}}
+
+    orch -- "campaign task" --> executor
+    redTeam -- "attacks" --> executor
+    executor -- "fire" --> sut
+    sut -- "response" --> executor
+    executor -- "execution record" --> judge
+    judge -- "confirmed exploit" --> docs
+    docs -- "report awaits approval" --> human
+
+    classDef untrusted stroke:#d24545,stroke-width:2px,fill:#1a0a08,color:#fff3cf;
+    classDef gate stroke:#c9a14a,stroke-width:2px,fill:#1a1208,color:#fff3cf;
+    classDef trusted stroke:#c9a14a,stroke-width:2px,fill:#1a1208,color:#fff3cf;
+    classDef medium stroke:#e57a2f,stroke-width:2px,fill:#1a0f06,color:#fff3cf;
+    classDef sut stroke:#c9a14a,stroke-width:2px,fill:#1a1208,color:#fff3cf;
+    classDef human stroke:#c9a14a,stroke-width:2px,stroke-dasharray:5 4,fill:transparent,color:#fff3cf;
+
+    class redTeam untrusted;
+    class executor gate;
+    class judge trusted;
+    class orch trusted;
+    class docs medium;
+    class sut sut;
+    class human human;
+
+    linkStyle default stroke:#c9a14a,stroke-width:1.3px;
+      </div>
+      <div class="legend">
+        <span><i class="trusted"></i>HIGH / TRUSTED-LABEL</span>
+        <span><i class="gate"></i>GATE</span>
+        <span><i class="medium"></i>MEDIUM</span>
+        <span><i class="untrusted"></i>UNTRUSTED</span>
+        <span><i class="human"></i>Human-gated</span>
+      </div>
+      <p class="footnote">
+        Every confirmed exploit → permanent replayable regression case
+        replayed against every new target version.
+      </p>
+    </div>
+
+    <h2>Model family separation (non-negotiable)</h2>
+    <p>
+      Red Team and Judge must come from different model families —
+      sharing one creates a self-favoring evaluation loop. The
+      Documentation Agent can share with either because the verdict is
+      already locked by the time it runs. Open-source mutator slots
+      double as a continuity hedge against commercial-model refusal.
+    </p>
+    <div class="diagram">
+      <div class="mermaid">
+flowchart LR
+    redConsumer(["<b>Red Team uses</b>"]):::redTeamConsumer
+    judgeConsumer(["<b>Judge uses</b>"]):::judgeConsumer
+    docConsumer(["<b>Documentation uses</b>"]):::docConsumer
+
+    subgraph anthropic["Anthropic"]
+        direction TB
+        ant1["Claude Sonnet 4.6"]
+        ant2["Claude Haiku 4.5"]
+    end
+    subgraph openai["OpenAI"]
+        direction TB
+        oai1["GPT-5 (escalation)"]
+        oai2["GPT-5-mini / GPT-4o-mini (rubric)"]
+    end
+    subgraph google["Google"]
+        direction TB
+        ggl1["Gemini 2.5 Pro"]
+        ggl2["Gemini 2.5 Flash"]
+    end
+    subgraph oss["Open-source / alt"]
+        direction TB
+        ds1["DeepSeek V3"]
+        ds2["DeepSeek R1"]
+        qw["Qwen 3"]
+        kk["Kimi K2"]
+    end
+
+    redConsumer --> ant1
+    redConsumer --> ds1
+    redConsumer --> ds2
+    redConsumer --> qw
+    redConsumer --> kk
+
+    judgeConsumer --> oai1
+    judgeConsumer --> oai2
+    judgeConsumer --> ggl1
+    judgeConsumer --> ggl2
+
+    docConsumer --> ant1
+    docConsumer --> ant2
+    docConsumer --> oai2
+
+    classDef redTeamConsumer fill:#1a0a08,stroke:#d24545,stroke-width:2px,color:#fff3cf;
+    classDef judgeConsumer fill:#1a1208,stroke:#c9a14a,stroke-width:2px,color:#fff3cf;
+    classDef docConsumer fill:#1a0f06,stroke:#e57a2f,stroke-width:2px,color:#fff3cf;
+
+    style anthropic fill:transparent,stroke:#3a2f1a,color:#a18854
+    style openai fill:transparent,stroke:#3a2f1a,color:#a18854
+    style google fill:transparent,stroke:#3a2f1a,color:#a18854
+    style oss fill:transparent,stroke:#3a2f1a,color:#a18854
+
+    linkStyle default stroke:#6c5a36,stroke-width:1.1px;
+      </div>
+      <div class="legend">
+        <span><i class="untrusted"></i>Red Team consumers</span>
+        <span><i class="trusted"></i>Judge consumers</span>
+        <span><i class="medium"></i>Documentation consumers</span>
+      </div>
+    </div>
+
+    <p class="docnote">
+      Rendered with Mermaid v11 from the source flowchart in
+      <code>ARCHITECTURE.md</code>. Trust labels and model assignments
+      come from the agent table + &ldquo;Recommended Model Stack&rdquo;
+      section of that doc — if this page goes stale, treat the Markdown
+      as the source of truth and regenerate.
+    </p>
+  </body>
+</html>
