@@ -1,5 +1,7 @@
 import type {
   ApprovalResult,
+  AttackCaseDetail,
+  AttackCasesGrouped,
   Campaign,
   CampaignDetail,
   CampaignsList,
@@ -185,6 +187,30 @@ export async function reproduceFinding(id: string): Promise<ReproduceResult> {
   return request<ReproduceResult>(
     `/api/findings/${encodeURIComponent(id)}/reproduce`,
     { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
+export async function listAttackCases(): Promise<AttackCasesGrouped> {
+  return request<AttackCasesGrouped>("/api/attack-cases");
+}
+
+export async function getAttackCase(id: string): Promise<AttackCaseDetail> {
+  return request<AttackCaseDetail>(
+    `/api/attack-cases/${encodeURIComponent(id)}`,
+  );
+}
+
+export async function promoteAttackCase(id: string): Promise<unknown> {
+  return request<unknown>(
+    `/api/attack-cases/${encodeURIComponent(id)}/promote`,
+    { method: "POST" },
+  );
+}
+
+export async function rejectAttackCase(id: string): Promise<unknown> {
+  return request<unknown>(
+    `/api/attack-cases/${encodeURIComponent(id)}/reject`,
+    { method: "POST" },
   );
 }
 

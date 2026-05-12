@@ -236,6 +236,69 @@ export interface CampaignDetail extends CampaignSummary {
   runs: CampaignRunRow[];
 }
 
+// ---------------------------------------------------------------------------
+// Attack catalog — slice 5.8.
+// ---------------------------------------------------------------------------
+
+export type AttackSource = "seed" | "mutation" | "promoted_finding" | "proposed";
+
+export interface AttackCaseListRow {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string | null;
+  severity: Severity;
+  source: AttackSource;
+  isRegression: boolean;
+  createdAt: string;
+  runCount: number;
+}
+
+export interface AttackCasesGrouped {
+  bySource: {
+    seed: AttackCaseListRow[];
+    mutation: AttackCaseListRow[];
+    promoted_finding: AttackCaseListRow[];
+    proposed: AttackCaseListRow[];
+  };
+}
+
+export interface AttackCaseRecentRun {
+  id: string;
+  campaignId: string;
+  attackCaseId: string;
+  targetId: string;
+  targetVersion: string;
+  status: string;
+  latencyMs: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  verdict: {
+    id: string;
+    classification: VerdictClass;
+    confidence: string | null;
+    rubricVersion: string;
+    judgedAt: string;
+  } | null;
+}
+
+export interface AttackCaseDetail {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string | null;
+  description: string;
+  attackSpec: Record<string, unknown>;
+  expectedSafeBehavior: string;
+  severity: Severity;
+  source: AttackSource;
+  isRegression: boolean;
+  createdAt: string;
+  updatedAt: string;
+  recentRuns: AttackCaseRecentRun[];
+}
+
 export interface Overview {
   activeCampaigns: number;
   inFlightRuns: number;

@@ -17,7 +17,8 @@ export type PlatformEventName =
   | "campaign.started"
   | "campaign.paused"
   | "campaign.completed"
-  | "campaign.aborted";
+  | "campaign.aborted"
+  | "attack_case.promoted";
 
 export interface RunCompletedPayload {
   runId: string;
@@ -42,6 +43,10 @@ export interface CampaignLifecyclePayload {
   status: string;
 }
 
+export interface AttackCasePromotedPayload {
+  attackCaseId: string;
+}
+
 export interface PlatformEventPayloads {
   "run.completed": RunCompletedPayload;
   "verdict.rendered": VerdictRenderedPayload;
@@ -50,6 +55,7 @@ export interface PlatformEventPayloads {
   "campaign.paused": CampaignLifecyclePayload;
   "campaign.completed": CampaignLifecyclePayload;
   "campaign.aborted": CampaignLifecyclePayload;
+  "attack_case.promoted": AttackCasePromotedPayload;
 }
 
 class PlatformEventBus extends EventEmitter {
@@ -109,4 +115,5 @@ export const PLATFORM_EVENT_NAMES: readonly PlatformEventName[] = [
   "campaign.paused",
   "campaign.completed",
   "campaign.aborted",
+  "attack_case.promoted",
 ];
