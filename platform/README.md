@@ -90,6 +90,9 @@ Workflow for schema changes:
 | POST   | `/campaigns/:id/start` | Enqueue all matching cases onto the queue   |
 | POST   | `/regressions/run`   | Replay every known exploit against a target version |
 | POST   | `/orchestrator/next` | Suggest the next campaign / regression / idle reason |
+| POST   | `/findings/document` | Convert a `success` verdict into a filed Finding |
+| GET    | `/findings`          | List findings (most recent first)             |
+| GET    | `/findings/:id`      | Fetch one finding                             |
 | POST   | `/attack-cases`      | Register a seed or promoted attack case       |
 | GET    | `/attack-cases/:id`  | Fetch an attack case                          |
 | POST   | `/runs`              | Execute one attack-case against a target      |

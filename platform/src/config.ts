@@ -18,6 +18,10 @@ const EnvSchema = z.object({
   // and only the deterministic layer runs. Must be a different model
   // family than RED_TEAM_MUTATOR_MODEL (CLAUDE.md non-negotiable).
   JUDGE_RUBRIC_MODEL: z.string().optional(),
+  // Documentation Agent model. Empty/undefined => POST /findings/document
+  // returns 503 documentation_disabled; programmatic documentFinding()
+  // still works when callers pass an explicit client.
+  DOCUMENTATION_MODEL: z.string().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);
