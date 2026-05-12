@@ -73,6 +73,7 @@ function TopBar() {
           <NavLink href="/campaigns" label="Campaigns" />
           <NavLink href="/attacks" label="Attacks" />
           <NavLink href="/coverage" label="Coverage" />
+          <NavLink href="/targets" label="Targets" />
           <NavLink href="/cost" label="Cost" />
         </nav>
         <div className="flex items-center gap-2 chrome">

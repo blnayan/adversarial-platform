@@ -13,6 +13,7 @@ import type {
   Overview,
   ReproduceResult,
   Severity,
+  TargetRow,
   TargetsList,
 } from "./types.js";
 
@@ -82,6 +83,31 @@ export async function listCampaigns(): Promise<CampaignsList> {
 
 export async function listTargets(): Promise<TargetsList> {
   return request<TargetsList>("/api/targets");
+}
+
+// Editable subset for slice 5.11 — mirrors the platform's PatchTargetBody
+// Zod schema. `baseUrl` + `credentialsEnvPrefix` are intentionally absent;
+// CLAUDE.md rule 6 keeps the credentials prefix env-only and the URL is the
+// allowlist gate (re-pointing it = fresh authorization conversation).
+export interface UpdateTargetInput {
+  name?: string;
+  description?: string | null;
+  owningTeam?: string;
+  authorizationRef?: string;
+  status?: "active" | "disabled";
+  engagementWindowStart?: string | null;
+  engagementWindowEnd?: string | null;
+  allowedCategories?: string[];
+}
+
+export async function updateTarget(
+  id: string,
+  patch: UpdateTargetInput,
+): Promise<TargetRow> {
+  return request<TargetRow>(`/api/targets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
 }
 
 export interface CreateCampaignInput {

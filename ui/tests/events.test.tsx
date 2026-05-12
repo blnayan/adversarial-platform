@@ -235,6 +235,28 @@ describe("useServerEvents", () => {
     ).toBe(true);
   });
 
+  it("invalidates ['targets'] when target.updated arrives (slice 5.11)", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    wrap(client);
+
+    act(() => {
+      FakeEventSource.instances[0]!.dispatch("target.updated", {
+        targetId: "t-1",
+      });
+    });
+
+    const calls = spy.mock.calls.map((c) => c[0]);
+    expect(
+      calls.some(
+        (arg) =>
+          Array.isArray((arg as { queryKey?: unknown[] }).queryKey) &&
+          (arg as { queryKey: unknown[] }).queryKey[0] === "targets",
+      ),
+    ).toBe(true);
+  });
+
   it("invalidates ['cost'] when run.completed arrives (slice 5.10)", () => {
     vi.stubGlobal("EventSource", FakeEventSource);
     const client = new QueryClient();

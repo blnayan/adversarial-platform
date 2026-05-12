@@ -15,7 +15,8 @@ export type ServerEventName =
   | "campaign.paused"
   | "campaign.completed"
   | "campaign.aborted"
-  | "attack_case.promoted";
+  | "attack_case.promoted"
+  | "target.updated";
 
 /**
  * Map of event name → React-Query query keys to invalidate when that
@@ -56,6 +57,10 @@ const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> 
   // run against each target; invalidate both the attack catalog list
   // (slice 5.8) and the coverage matrix (slice 5.9).
   "attack_case.promoted": [["attack-cases"], ["coverage"]],
+  // Slice 5.11 — PATCH /targets/:id emits target.updated; the admin page
+  // (and the new-campaign wizard's target picker) read ["targets"]. The
+  // coverage matrix also indexes by target name, so refresh it too.
+  "target.updated": [["targets"], ["coverage"]],
 };
 
 /**
