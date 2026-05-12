@@ -14,7 +14,8 @@ export type ServerEventName =
   | "campaign.started"
   | "campaign.paused"
   | "campaign.completed"
-  | "campaign.aborted";
+  | "campaign.aborted"
+  | "attack_case.promoted";
 
 /**
  * Map of event name → React-Query query keys to invalidate when that
@@ -31,7 +32,14 @@ const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> 
   // ["finding", id, "context"]. Invalidate the ["finding"] prefix so a
   // verdict landing for any of those re-fetches the new transcript +
   // verdict without explicit polling.
-  "verdict.rendered": [["overview"], ["campaigns"], ["finding"]],
+  // Coverage cells depend on the latest verdict per run; invalidate
+  // ["coverage"] so the matrix updates push-driven.
+  "verdict.rendered": [
+    ["overview"],
+    ["campaigns"],
+    ["finding"],
+    ["coverage"],
+  ],
   "approval.decided": [
     ["overview"],
     ["findings", { status: "pending_review" }],
@@ -40,6 +48,10 @@ const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> 
   "campaign.paused": [["overview"], ["campaigns"]],
   "campaign.completed": [["overview"], ["campaigns"]],
   "campaign.aborted": [["overview"], ["campaigns"]],
+  // Promotion/rejection of an attack case changes what's available to
+  // run against each target; invalidate both the attack catalog list
+  // (slice 5.8) and the coverage matrix (slice 5.9).
+  "attack_case.promoted": [["attack-cases"], ["coverage"]],
 };
 
 /**

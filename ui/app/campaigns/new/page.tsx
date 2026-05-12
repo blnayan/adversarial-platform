@@ -2,8 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   createCampaign,
@@ -27,6 +27,7 @@ function defaultName(targetName: string): string {
 
 export default function CampaignNewPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
   const { data, isLoading, error: targetsError } = useQuery({
@@ -35,6 +36,13 @@ export default function CampaignNewPage() {
   });
 
   const targets = (data as TargetsList | undefined)?.targets ?? [];
+
+  // Coverage deep-link (slice 5.9): /campaigns/new?targetId=...&category=...
+  // pre-fills the target + category once targets load. Read once on first
+  // successful load; subsequent renders don't override operator edits.
+  const initialTargetId = searchParams?.get("targetId") ?? null;
+  const initialCategory = searchParams?.get("category") ?? null;
+  const prefilledRef = useRef(false);
 
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
@@ -49,6 +57,32 @@ export default function CampaignNewPage() {
   const selectedTarget = useMemo<TargetRow | null>(() => {
     return targets.find((t) => t.id === selectedTargetId) ?? null;
   }, [targets, selectedTargetId]);
+
+  // Pre-fill from URL params once the targets list lands. Guarded with a
+  // ref so an operator edit isn't clobbered by a later refetch.
+  useEffect(() => {
+    if (prefilledRef.current) return;
+    if (targets.length === 0) return;
+    if (!initialTargetId) {
+      prefilledRef.current = true;
+      return;
+    }
+    const found = targets.find((t) => t.id === initialTargetId);
+    if (!found) {
+      prefilledRef.current = true;
+      return;
+    }
+    setSelectedTargetId(found.id);
+    if (
+      initialCategory &&
+      found.allowedCategories.includes(initialCategory) &&
+      !categories.includes(initialCategory)
+    ) {
+      setCategories([initialCategory]);
+    }
+    prefilledRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targets, initialTargetId, initialCategory]);
 
   // Auto-derive name from the chosen target until the operator types over it.
   useEffect(() => {

@@ -5,6 +5,7 @@ import type {
   Campaign,
   CampaignDetail,
   CampaignsList,
+  Coverage,
   Finding,
   FindingContext,
   FindingStatus,
@@ -64,6 +65,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function getOverview(): Promise<Overview> {
   return request<Overview>("/api/overview");
+}
+
+export async function getCoverage(): Promise<Coverage> {
+  return request<Coverage>("/api/coverage");
 }
 
 export async function listCampaigns(): Promise<CampaignsList> {

@@ -1,6 +1,10 @@
 node_modules/
 dist/
-coverage/
+# vitest/jest coverage report outputs only — scoped per package so we don't
+# accidentally ignore source dirs named `coverage` (e.g. the operator UI's
+# /coverage matrix page added in slice 5.9).
+platform/coverage/
+ui/coverage/
 
 # Next.js build artifacts
 .next/

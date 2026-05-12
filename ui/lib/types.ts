@@ -299,6 +299,32 @@ export interface AttackCaseDetail {
   recentRuns: AttackCaseRecentRun[];
 }
 
+// ---------------------------------------------------------------------------
+// Coverage matrix — slice 5.9.
+// ---------------------------------------------------------------------------
+
+export interface CoverageTarget {
+  id: string;
+  name: string;
+  allowedCategories: string[];
+}
+
+export interface CoverageCell {
+  targetId: string;
+  category: string;
+  attempts: number;
+  successes: number;
+  latestJudgedAt: string | null;
+  allowedHere: boolean;
+}
+
+export interface Coverage {
+  targets: CoverageTarget[];
+  categories: string[];
+  cells: CoverageCell[];
+  generatedAt: string;
+}
+
 export interface Overview {
   activeCampaigns: number;
   inFlightRuns: number;
