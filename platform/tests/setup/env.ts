@@ -10,3 +10,6 @@
 process.env["JUDGE_RUBRIC_MODEL"] = "";
 process.env["DOCUMENTATION_MODEL"] = "";
 process.env["DOCUMENTATION_CRITICAL_MODEL"] = "";
+process.env["LANGFUSE_PUBLIC_KEY"] = "";
+process.env["LANGFUSE_SECRET_KEY"] = "";
+process.env["LANGFUSE_BASE_URL"] = "";

@@ -31,6 +31,14 @@ const EnvSchema = z.object({
   // (Sonnet 4.6 primary). When unset, critical reports fall back to
   // DOCUMENTATION_MODEL.
   DOCUMENTATION_CRITICAL_MODEL: z.string().optional(),
+  // Langfuse (slice 4.1). All three are required together — any missing
+  // disables tracing. Use Langfuse Cloud (https://cloud.langfuse.com) or
+  // a self-hosted base URL.
+  LANGFUSE_PUBLIC_KEY: z.string().optional(),
+  LANGFUSE_SECRET_KEY: z.string().optional(),
+  // Accept empty string (test setup blanks it) — don't enforce .url()
+  // until we actually try to instantiate the client.
+  LANGFUSE_BASE_URL: z.string().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

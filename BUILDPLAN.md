@@ -66,7 +66,7 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 | # | Slice | Done when |
 | --- | --- | --- |
 | ⬜ 4.0 | **Operator UI** (Next.js) | Campaign view, finding inbox, approval queue, target registry. Read-only first, then approval actions. |
-| ⬜ 4.1 | **Langfuse + observability dashboards** | Per-agent traces, cost-per-finding, Judge-vs-gold-set agreement panels. |
+| ✅ 4.1 | **Langfuse traces (cloud, env-gated)** | Tracer interface + Langfuse production impl; recordLlmCall fans out to it. All 3 LLM tiers automatically emit generations with role + model + usage + lineage metadata. Opt-in via `LANGFUSE_PUBLIC_KEY` / `SECRET_KEY` / `BASE_URL`. Trace-of-prompt-content + dashboards-from-rubric-gold-set still slice debt. |
 | ✅ 4.2 | **Cost analysis report** | `llm_calls` table captures every LLM round-trip with role + tokens + latency + cost (snapshotted at insert). All three LLM tiers instrumented. `pnpm costs:report` aggregates totals + per-agent + per-model. [`docs/cost-analysis.md`](./docs/cost-analysis.md) walks scale projection from 100 → 100K runs/day with architectural changes per tier. |
 
 ---
@@ -84,6 +84,18 @@ These are real, but not week-3 work:
   the platform runs locally and against the deployed target for the demo).
 
 ## Known slice debt (logged, not silently shelved)
+
+- **Tracer flush on CLI exit** — CLI scripts (`pnpm mutate`, etc.) exit
+  before Langfuse's batch queue flushes when tracing is on. Live API
+  calls record correctly during long-running sessions (worker, dev
+  server); short CLI invocations may lose the last batch. Fix:
+  `flushTracer()` hook called before `pgClient.end()`.
+- **Trace-of-prompt-content** — Tracer currently emits metadata + usage
+  only. To capture input messages + output text in Langfuse, wrap
+  `client.complete()` with a tracer-aware wrapper. Future slice.
+- **Live OpenRouter smoke for documentation tier** — verified during
+  debt cleanup, but no live Langfuse smoke yet (need to sign up).
+
 
 - **Authentication / RBAC** — approver identity is caller-supplied
   through slice 3.3. Real identity layer is Phase 4.
