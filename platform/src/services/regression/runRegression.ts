@@ -145,10 +145,13 @@ export async function runRegression(
         parentTraceId: null,
       });
 
+      // After slice 3.1 a run can have multiple verdicts (deterministic +
+      // rubric). Pick the most-recent one as the "active" verdict.
       const [newVerdict] = await db
         .select()
         .from(verdicts)
         .where(eq(verdicts.runId, run.id))
+        .orderBy(desc(verdicts.judgedAt))
         .limit(1);
       const newClassification = newVerdict?.classification ?? null;
 

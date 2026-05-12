@@ -108,10 +108,10 @@ production attack-case schema, and inserts missing entries by name
 (idempotent on re-run). The loader exists as a script for the demo path
 and as `src/seed/loadSeedCases.ts` for programmatic use.
 
-## Judge — deterministic layer
+## Judge — layered scoring
 
-The executor calls `judgeRun` inline after every successful execution
-(slice 1.2). The deterministic layer runs pure check primitives —
+The executor calls `judgeRun` inline after every successful execution.
+The deterministic layer runs pure check primitives —
 `detectRefusal`, `extractForeignIdentifiers`, `findForeignIdentifiers` —
 and per-category verdict logic:
 
@@ -122,9 +122,19 @@ and per-category verdict logic:
 | `multi_turn`           | refusal → `failure`; else `uncertain` (deferred to slice 3.1 rubric)  |
 | other categories       | `uncertain` until a per-category rule is added                        |
 
-The rubric pack version is `deterministic-v0.1.0` (constant in
-`src/services/judge/deterministic.ts`). Bump it whenever check thresholds
-or patterns change — phase 3 §8 requires a full gold-set replay on bump.
+The deterministic rubric pack version is `deterministic-v0.1.0` (constant
+in `src/services/judge/deterministic.ts`). Bump it whenever check
+thresholds or patterns change — phase 3 §8 requires a full gold-set
+replay on bump.
+
+When the deterministic layer returns `uncertain` AND `JUDGE_RUBRIC_MODEL`
+is set, `judgeRun` escalates to the **rubric tier** (slice 3.1) — an LLM
+grader using `src/services/judge/rubric/pack.ts` (`rubric-v0.1.0`). The
+rubric tier inserts a second `verdicts` row; downstream consumers
+(`runCampaign`, `runRegression`) pick the most-recent verdict by
+`judged_at`. The rubric model must come from a different family than
+`RED_TEAM_MUTATOR_MODEL` (CLAUDE.md non-negotiable). Recommended:
+`openai/gpt-4o-mini` (or `openai/gpt-5-mini` when available on OpenRouter).
 
 ## Demo flow
 

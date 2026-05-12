@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   attackCases,
@@ -111,10 +111,13 @@ export async function runCampaign(
         parentTraceId: null,
       });
 
+      // Most-recent verdict — runs can have both deterministic + rubric
+      // verdict rows after slice 3.1.
       const [verdict] = await db
         .select()
         .from(verdicts)
         .where(eq(verdicts.runId, run.id))
+        .orderBy(desc(verdicts.judgedAt))
         .limit(1);
 
       const classification = verdict?.classification ?? null;

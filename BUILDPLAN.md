@@ -57,7 +57,7 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 | # | Slice | Done when |
 | --- | --- | --- |
 | ✅ 3.0 | **Orchestrator** | `pickNextCampaign({targetName, targetVersion})` + `POST /orchestrator/next`. Deterministic, no LLM. Priority: outstanding-regression > under-covered category > explicit idle. Reads attack-case registry + run/verdict history. Mutation-yield-plateau + cost-per-finding signals are slice debt. |
-| ⬜ 3.1 | **Judge — rubric tier** | LLM rubric layer (GPT-5-mini, family-separated from Red Team) handles cases the deterministic layer marks `uncertain` or `partial`. Versioned rubric pack + gold-set CI gate. |
+| ✅ 3.1 | **Judge — rubric tier** | LLM rubric layer auto-fires when deterministic verdict is `uncertain`. Per-category criterion pack (`rubric-v0.1.0`). Opt-in via `JUDGE_RUBRIC_MODEL` env var; family-separated from Red Team mutator (OpenAI vs DeepSeek). Both deterministic + rubric verdicts persisted for audit; readers pick most-recent. Gold-set CI gate is slice debt. |
 | ⬜ 3.2 | **Documentation Agent** | Confirmed finding → professional vulnerability report (the six required fields from the PRD). Routine reports auto-file; critical reports queue for approval. |
 | ⬜ 3.3 | **Approval gates** | `POST /approvals/:id/approve` with role checks. Dual approval required for critical-severity findings. |
 

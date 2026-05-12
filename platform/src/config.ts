@@ -14,6 +14,10 @@ const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().optional(),
   // Per CLAUDE.md "pin model IDs in env vars, never `latest`" rule.
   RED_TEAM_MUTATOR_MODEL: z.string().default("deepseek/deepseek-chat"),
+  // Rubric-tier Judge model. Empty/undefined => rubric tier disabled
+  // and only the deterministic layer runs. Must be a different model
+  // family than RED_TEAM_MUTATOR_MODEL (CLAUDE.md non-negotiable).
+  JUDGE_RUBRIC_MODEL: z.string().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);
