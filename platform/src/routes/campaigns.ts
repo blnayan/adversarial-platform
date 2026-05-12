@@ -5,6 +5,10 @@ import { db } from "../db/client.js";
 import { campaigns, targets } from "../db/schema.js";
 import { ATTACK_CATEGORIES } from "../lib/attackCategories.js";
 import {
+  getCampaignDetail,
+  listCampaigns,
+} from "../services/campaign/campaignViews.js";
+import {
   EnqueueCampaignError,
   enqueueCampaign,
 } from "../services/campaign/enqueueCampaign.js";
@@ -21,6 +25,11 @@ const CreateCampaignBody = z.object({
 const IdParam = z.object({ id: z.string().uuid() });
 
 export async function registerCampaignRoutes(app: FastifyInstance) {
+  app.get("/campaigns", async () => {
+    const rows = await listCampaigns();
+    return { campaigns: rows };
+  });
+
   app.post("/campaigns", async (request, reply) => {
     const parse = CreateCampaignBody.safeParse(request.body);
     if (!parse.success) {
@@ -61,15 +70,11 @@ export async function registerCampaignRoutes(app: FastifyInstance) {
         .status(400)
         .send({ error: "validation_failed", details: parse.error.flatten() });
     }
-    const [row] = await db
-      .select()
-      .from(campaigns)
-      .where(eq(campaigns.id, parse.data.id))
-      .limit(1);
-    if (!row) {
+    const detail = await getCampaignDetail(parse.data.id);
+    if (!detail) {
       return reply.status(404).send({ error: "not_found" });
     }
-    return row;
+    return detail;
   });
 
   const StartBody = z.object({

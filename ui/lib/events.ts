@@ -10,20 +10,30 @@ import { useEffect } from "react";
 export type ServerEventName =
   | "run.completed"
   | "verdict.rendered"
-  | "approval.decided";
+  | "approval.decided"
+  | "campaign.started"
+  | "campaign.completed"
+  | "campaign.aborted";
 
 /**
  * Map of event name → React-Query query keys to invalidate when that
  * event arrives. Each key here corresponds to a `useQuery` call somewhere
  * in the UI; extending this list is how new pages opt into push refresh.
+ *
+ * The campaigns list + detail pages share the `["campaigns"]` prefix —
+ * React Query treats it as a hierarchical match, so a single invalidation
+ * refreshes both `["campaigns"]` (list) and `["campaigns", id]` (detail).
  */
 const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> = {
-  "run.completed": [["overview"]],
-  "verdict.rendered": [["overview"]],
+  "run.completed": [["overview"], ["campaigns"]],
+  "verdict.rendered": [["overview"], ["campaigns"]],
   "approval.decided": [
     ["overview"],
     ["findings", { status: "pending_review" }],
   ],
+  "campaign.started": [["overview"], ["campaigns"]],
+  "campaign.completed": [["overview"], ["campaigns"]],
+  "campaign.aborted": [["overview"], ["campaigns"]],
 };
 
 /**

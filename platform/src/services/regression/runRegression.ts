@@ -8,6 +8,7 @@ import {
   verdicts,
 } from "../../db/schema.js";
 import { executeRun } from "../attackExecutor.js";
+import { eventBus } from "../observability/eventBus.js";
 
 export class RegressionError extends Error {
   public readonly code: string;
@@ -103,6 +104,10 @@ export async function runRegression(
       "could not open regression campaign",
     );
   }
+  eventBus.safeEmit("campaign.started", {
+    campaignId: campaign.id,
+    status: "running",
+  });
 
   const results: RegressionCaseResult[] = [];
   const bucket = { fixed: 0, stillOpen: 0, reopened: 0, errored: 0 };
@@ -112,6 +117,10 @@ export async function runRegression(
       .update(campaigns)
       .set({ status: "completed", completedAt: new Date() })
       .where(eq(campaigns.id, campaign.id));
+    eventBus.safeEmit("campaign.completed", {
+      campaignId: campaign.id,
+      status: "completed",
+    });
     return {
       campaignId: campaign.id,
       targetId: target.id,

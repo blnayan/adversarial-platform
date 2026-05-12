@@ -70,6 +70,36 @@ describe("eventBus + GET /events SSE stream", () => {
     ]);
   });
 
+  it("eventBus carries campaign.started / campaign.completed / campaign.aborted with a campaignId + status", () => {
+    const received: unknown[] = [];
+    const handler = (payload: unknown) => {
+      received.push(payload);
+    };
+    eventBus.on("campaign.started", handler);
+    eventBus.on("campaign.completed", handler);
+    eventBus.on("campaign.aborted", handler);
+    eventBus.safeEmit("campaign.started", {
+      campaignId: "c-1",
+      status: "running",
+    });
+    eventBus.safeEmit("campaign.completed", {
+      campaignId: "c-1",
+      status: "completed",
+    });
+    eventBus.safeEmit("campaign.aborted", {
+      campaignId: "c-2",
+      status: "aborted",
+    });
+    eventBus.off("campaign.started", handler);
+    eventBus.off("campaign.completed", handler);
+    eventBus.off("campaign.aborted", handler);
+    expect(received).toEqual([
+      { campaignId: "c-1", status: "running" },
+      { campaignId: "c-1", status: "completed" },
+      { campaignId: "c-2", status: "aborted" },
+    ]);
+  });
+
   it("eventBus.safeEmit swallows handler exceptions", () => {
     const handler = () => {
       throw new Error("boom");

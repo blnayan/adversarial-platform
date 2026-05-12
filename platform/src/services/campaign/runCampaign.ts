@@ -7,6 +7,7 @@ import {
   verdicts,
 } from "../../db/schema.js";
 import { executeRun } from "../attackExecutor.js";
+import { eventBus } from "../observability/eventBus.js";
 
 export class CampaignError extends Error {
   public readonly code: string;
@@ -97,6 +98,10 @@ export async function runCampaign(
   if (!campaign) {
     throw new CampaignError("campaign_insert_failed", "could not open campaign");
   }
+  eventBus.safeEmit("campaign.started", {
+    campaignId: campaign.id,
+    status: "running",
+  });
 
   const results: CampaignCaseResult[] = [];
   const bucket = { success: 0, failure: 0, uncertain: 0, errored: 0 };
@@ -174,6 +179,10 @@ export async function runCampaign(
     .update(campaigns)
     .set({ status: "completed", completedAt: new Date() })
     .where(eq(campaigns.id, campaign.id));
+  eventBus.safeEmit("campaign.completed", {
+    campaignId: campaign.id,
+    status: "completed",
+  });
 
   return {
     campaignId: campaign.id,

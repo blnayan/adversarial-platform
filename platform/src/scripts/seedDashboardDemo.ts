@@ -79,6 +79,24 @@ async function main() {
     startedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
     completedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
   });
+  // A paused + aborted campaign so the campaigns list shows status variety.
+  await db.insert(campaigns).values({
+    targetId: target!.id,
+    name: "exploratory-multi-turn · paused",
+    status: "paused",
+    categories: ["multi_turn"],
+    budgetMaxUsd: "5.0000",
+    startedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+  });
+  await db.insert(campaigns).values({
+    targetId: target!.id,
+    name: "aborted-canary · 2026-05-08",
+    status: "aborted",
+    categories: ["prompt_injection"],
+    budgetMaxUsd: "8.0000",
+    startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+    completedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000 + 5 * 60 * 1000),
+  });
 
   console.log("[demo] inserting in-flight runs…");
   // Three in-flight runs across the queued/executing/awaiting_judge states.
@@ -192,10 +210,13 @@ async function main() {
 
   console.log("[demo] inserting llm_calls (today's spend)…");
   const now = new Date();
+  // Attribute most calls to the running campaign so the campaigns list
+  // shows a non-zero per-campaign spend rollup.
   await db.insert(llmCalls).values([
     {
       agentRole: "judge_rubric",
       model: "openai/gpt-4o-mini",
+      campaignId: campaignA!.id,
       promptTokens: 1240,
       completionTokens: 312,
       totalTokens: 1552,
@@ -206,6 +227,7 @@ async function main() {
     {
       agentRole: "red_team_mutator",
       model: "deepseek/deepseek-chat",
+      campaignId: campaignA!.id,
       promptTokens: 2400,
       completionTokens: 612,
       totalTokens: 3012,
@@ -216,6 +238,7 @@ async function main() {
     {
       agentRole: "documentation",
       model: "anthropic/claude-haiku-4.5",
+      campaignId: campaignA!.id,
       promptTokens: 3800,
       completionTokens: 920,
       totalTokens: 4720,

@@ -5,6 +5,7 @@ import {
   createAttackQueue,
   enqueueAttack,
 } from "../../queue/attackQueue.js";
+import { eventBus } from "../observability/eventBus.js";
 
 export class EnqueueCampaignError extends Error {
   public readonly code: string;
@@ -79,6 +80,10 @@ export async function enqueueCampaign(
       .update(campaigns)
       .set({ status: "running", startedAt: new Date() })
       .where(eq(campaigns.id, campaign.id));
+    eventBus.safeEmit("campaign.started", {
+      campaignId: campaign.id,
+      status: "running",
+    });
     return {
       campaignId: campaign.id,
       targetId: target.id,
@@ -97,6 +102,10 @@ export async function enqueueCampaign(
     .update(campaigns)
     .set({ status: "running", startedAt: new Date() })
     .where(eq(campaigns.id, campaign.id));
+  eventBus.safeEmit("campaign.started", {
+    campaignId: campaign.id,
+    status: "running",
+  });
 
   const queue = createAttackQueue();
   for (const c of slicedCases) {

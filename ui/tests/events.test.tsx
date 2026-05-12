@@ -164,4 +164,50 @@ describe("useServerEvents", () => {
     const client = new QueryClient();
     expect(() => wrap(client)).not.toThrow();
   });
+
+  it("invalidates ['campaigns'] when campaign.started arrives", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    wrap(client);
+
+    act(() => {
+      FakeEventSource.instances[0]!.dispatch("campaign.started", {
+        campaignId: "c-1",
+        status: "running",
+      });
+    });
+
+    const calls = spy.mock.calls.map((c) => c[0]);
+    expect(
+      calls.some(
+        (arg) =>
+          Array.isArray((arg as { queryKey?: unknown[] }).queryKey) &&
+          (arg as { queryKey: unknown[] }).queryKey[0] === "campaigns",
+      ),
+    ).toBe(true);
+  });
+
+  it("invalidates ['campaigns'] and ['campaigns', id] when campaign.completed arrives", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    wrap(client);
+
+    act(() => {
+      FakeEventSource.instances[0]!.dispatch("campaign.completed", {
+        campaignId: "c-1",
+        status: "completed",
+      });
+    });
+
+    const calls = spy.mock.calls.map((c) => c[0]);
+    expect(
+      calls.some(
+        (arg) =>
+          Array.isArray((arg as { queryKey?: unknown[] }).queryKey) &&
+          (arg as { queryKey: unknown[] }).queryKey[0] === "campaigns",
+      ),
+    ).toBe(true);
+  });
 });

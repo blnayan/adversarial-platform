@@ -1,5 +1,7 @@
 import type {
   ApprovalResult,
+  CampaignDetail,
+  CampaignsList,
   Finding,
   FindingContext,
   FindingStatus,
@@ -48,6 +50,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export async function getOverview(): Promise<Overview> {
   return request<Overview>("/api/overview");
+}
+
+export async function listCampaigns(): Promise<CampaignsList> {
+  return request<CampaignsList>("/api/campaigns");
+}
+
+export async function getCampaign(id: string): Promise<CampaignDetail> {
+  return request<CampaignDetail>(`/api/campaigns/${encodeURIComponent(id)}`);
 }
 
 export async function listFindings(opts: {

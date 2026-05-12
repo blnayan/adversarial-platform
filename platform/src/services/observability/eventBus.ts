@@ -13,7 +13,10 @@ import { EventEmitter } from "node:events";
 export type PlatformEventName =
   | "run.completed"
   | "verdict.rendered"
-  | "approval.decided";
+  | "approval.decided"
+  | "campaign.started"
+  | "campaign.completed"
+  | "campaign.aborted";
 
 export interface RunCompletedPayload {
   runId: string;
@@ -33,10 +36,18 @@ export interface ApprovalDecidedPayload {
   status: string;
 }
 
+export interface CampaignLifecyclePayload {
+  campaignId: string;
+  status: string;
+}
+
 export interface PlatformEventPayloads {
   "run.completed": RunCompletedPayload;
   "verdict.rendered": VerdictRenderedPayload;
   "approval.decided": ApprovalDecidedPayload;
+  "campaign.started": CampaignLifecyclePayload;
+  "campaign.completed": CampaignLifecyclePayload;
+  "campaign.aborted": CampaignLifecyclePayload;
 }
 
 class PlatformEventBus extends EventEmitter {
@@ -92,4 +103,7 @@ export const PLATFORM_EVENT_NAMES: readonly PlatformEventName[] = [
   "run.completed",
   "verdict.rendered",
   "approval.decided",
+  "campaign.started",
+  "campaign.completed",
+  "campaign.aborted",
 ];

@@ -118,6 +118,64 @@ export interface FindingContext {
   target: TargetLite;
 }
 
+// ---------------------------------------------------------------------------
+// Campaigns — slice 5.3.
+// ---------------------------------------------------------------------------
+
+export type CampaignStatus =
+  | "queued"
+  | "running"
+  | "paused"
+  | "completed"
+  | "aborted";
+
+export interface CampaignProgress {
+  total: number;
+  completed: number;
+  running: number;
+}
+
+export interface CampaignSummary {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  targetId: string;
+  targetName: string;
+  categories: string[];
+  budgetMaxUsd: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  progress: CampaignProgress;
+  spendUsd: number;
+}
+
+export interface CampaignsList {
+  campaigns: CampaignSummary[];
+}
+
+export interface CampaignRunVerdict {
+  classification: VerdictClass;
+  confidence: string | null;
+  severity: Severity | null;
+  rubricVersion: string;
+}
+
+export interface CampaignRunRow {
+  id: string;
+  attackCaseName: string;
+  category: string;
+  status: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  latencyMs: number | null;
+  verdict: CampaignRunVerdict | null;
+}
+
+export interface CampaignDetail extends CampaignSummary {
+  runs: CampaignRunRow[];
+}
+
 export interface Overview {
   activeCampaigns: number;
   inFlightRuns: number;
