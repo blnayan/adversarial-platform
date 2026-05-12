@@ -5,17 +5,12 @@ documents vulnerabilities in AI-assisted clinical workflows. Built for the
 Gauntlet AI Week 3 (Austin admission track) project; the system under test
 is the OpenEMR Clinical Co-Pilot.
 
-> **Why this repo is standalone, not a fork of OpenEMR.** The Week 3 PRD
-> describes the deliverable as "Forked from OpenEMR." We deliberately
-> chose a different shape — a **standalone platform repo, sibling to the
-> OpenEMR fork** — because the architecture treats the Co-Pilot as the
-> *target* and the platform as a separate evaluator. Mixing them would
-> let the evaluator inherit the system-under-test's assumptions, which is
-> exactly the failure mode we want to avoid. See
-> [`ARCHITECTURE.md` §"Core Architecture Position"](./ARCHITECTURE.md#core-architecture-position)
-> for the full reasoning. The OpenEMR fork (with its `agent/` Clinical
-> Co-Pilot service) lives in a sibling directory at `../openemr/` during
-> local development.
+The platform is its own repo, separate from the target. The OpenEMR
+fork (which carries the Clinical Co-Pilot service under `agent/`) lives
+in a sibling directory at `../openemr/` during local development. Keeping
+the evaluator out of the target's tree is a deliberate architectural
+choice — see
+[`ARCHITECTURE.md` §"Core Architecture Position"](./ARCHITECTURE.md#core-architecture-position).
 
 ## What this platform does
 
