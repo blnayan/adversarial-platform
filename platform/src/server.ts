@@ -4,6 +4,7 @@ import { registerAttackCaseRoutes } from "./routes/attackCases.js";
 import { registerCampaignRoutes } from "./routes/campaigns.js";
 import { registerFindingRoutes } from "./routes/findings.js";
 import { registerOrchestratorRoutes } from "./routes/orchestrator.js";
+import { registerOverviewRoutes } from "./routes/overview.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
 import { registerRunRoutes } from "./routes/runs.js";
 import { registerTargetRoutes } from "./routes/targets.js";
@@ -28,6 +29,7 @@ export async function buildServer() {
   await registerRegressionRoutes(app);
   await registerOrchestratorRoutes(app);
   await registerFindingRoutes(app);
+  await registerOverviewRoutes(app);
 
   return app;
 }

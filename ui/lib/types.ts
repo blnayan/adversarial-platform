@@ -43,3 +43,27 @@ export interface ApprovalResult {
   approvalCount: number;
   statusChanged: boolean;
 }
+
+export type VerdictClass = "success" | "failure" | "partial" | "uncertain";
+
+export interface RecentVerdict {
+  id: string;
+  runId: string;
+  classification: VerdictClass;
+  category: string;
+  targetName: string;
+  severity: Severity | null;
+  judgedAt: string;
+}
+
+export interface Overview {
+  activeCampaigns: number;
+  inFlightRuns: number;
+  pendingApprovals: number;
+  todaySpendUsd: number;
+  // Sum of all `budget_max_usd` on currently-active campaigns. Null when no
+  // active campaign has a budget set — the UI shows the spend without a cap.
+  budgetMaxUsd: number | null;
+  recentVerdicts: RecentVerdict[];
+  asOf: string;
+}

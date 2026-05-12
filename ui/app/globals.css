@@ -1,9 +1,268 @@
 @import "tailwindcss";
 
+/* Tailwind v4 dark-mode trigger: activate `dark:` utilities whenever a
+   `.dark` ancestor is set on the html element. The mission-control surface
+   is dark by intent (not by prefers-color-scheme), so we drive it via
+   className="dark" in app/layout.tsx rather than the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ─── watchroom design tokens ──────────────────────────────────────────
+   Mission-control aesthetic: warm near-black, bone-white primary text,
+   phosphor-green for healthy state, amber + crimson for threat tiers.
+   Editorial italic eyebrow labels (Fraunces) paired with monospace
+   numerics (JetBrains Mono) and a quiet humanist sans for body (DM Sans).
+   Dark-default by design — operations centers are dark.
+*/
+
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
+
+  --bg-base: #0a0c08;
+  --bg-surface: #11140e;
+  --bg-inset: #181c14;
+  --bg-elevated: #1f231b;
+
+  --bone: #e8e3d2;
+  --bone-dim: #a8a59a;
+  --bone-muted: #6a6960;
+  --bone-faint: #3d3d36;
+
+  --hairline: rgba(232, 227, 210, 0.08);
+  --hairline-strong: rgba(232, 227, 210, 0.18);
+
+  --phosphor: #a3d36a;
+  --phosphor-dim: #6b8b46;
+  --phosphor-glow: rgba(163, 211, 106, 0.35);
+  --amber: #f2b341;
+  --amber-dim: #a87b29;
+  --crimson: #f04a35;
+  --crimson-dim: #b13628;
+  --violet: #c084fc;
+  --azure: #6db4f0;
+
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-body: "DM Sans", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
 }
 
+@theme inline {
+  --color-bg-base: var(--bg-base);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-inset: var(--bg-inset);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-bone: var(--bone);
+  --color-bone-dim: var(--bone-dim);
+  --color-bone-muted: var(--bone-muted);
+  --color-bone-faint: var(--bone-faint);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-phosphor: var(--phosphor);
+  --color-phosphor-dim: var(--phosphor-dim);
+  --color-amber: var(--amber);
+  --color-amber-dim: var(--amber-dim);
+  --color-crimson: var(--crimson);
+  --color-crimson-dim: var(--crimson-dim);
+  --color-violet: var(--violet);
+  --color-azure: var(--azure);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+html,
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  background: var(--bg-base);
+  color: var(--bone);
+  font-family: var(--font-body);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Subtle film-grain overlay sells the operations-center vibe without
+   getting in the way of legibility. Pointer-events:none so it never
+   intercepts clicks. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Diagonal hairline weave behind the overview header, very faint. */
+.bg-watchroom-grid {
+  background-image:
+    linear-gradient(var(--hairline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+}
+
+/* Editorial italic eyebrow labels — Fraunces with optical-size soft. */
+.eyebrow {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: var(--bone-dim);
+  font-variation-settings: "SOFT" 100, "opsz" 14;
+}
+
+.eyebrow-small {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--bone-muted);
+  font-variation-settings: "SOFT" 100, "opsz" 10;
+}
+
+/* Dense numeric readout — JetBrains Mono with tabular figures so digits
+   don't reflow when a counter ticks. */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.mono-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "ss02";
+}
+
+/* Pulsing operations indicator — phosphor green. */
+@keyframes pulse-phosphor {
+  0%, 100% { box-shadow: 0 0 0 0 var(--phosphor-glow); }
+  50%      { box-shadow: 0 0 0 6px rgba(163, 211, 106, 0); }
+}
+.indicator-live {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--phosphor);
+  animation: pulse-phosphor 2.4s ease-out infinite;
+}
+
+/* Scan-line shimmer for the verdicts ticker. */
+@keyframes scanline {
+  from { transform: translateY(-100%); }
+  to   { transform: translateY(100%); }
+}
+.scanline-host {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.scanline-host::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(163, 211, 106, 0.04) 50%,
+    transparent 100%
+  );
+  animation: scanline 7s linear infinite;
+}
+
+/* Corner brackets — monospace ASCII for the readout frames. */
+.bracket-frame {
+  position: relative;
+}
+.bracket-frame::before,
+.bracket-frame::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--bone-muted);
+  border-style: solid;
+}
+.bracket-frame::before {
+  top: 0;
+  left: 0;
+  border-width: 1px 0 0 1px;
+}
+.bracket-frame::after {
+  bottom: 0;
+  right: 0;
+  border-width: 0 1px 1px 0;
+}
+
+/* Stagger entry animation for the tile grid. */
+@keyframes lift-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.lift-in {
+  animation: lift-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle inset border on cards so they don't dissolve into the bg. */
+.tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  position: relative;
+}
+.tile-hero {
+  background:
+    radial-gradient(
+      circle at 0% 0%,
+      rgba(242, 179, 65, 0.06),
+      transparent 60%
+    ),
+    var(--bg-surface);
+  border: 1px solid var(--hairline-strong);
+}
+.tile:hover {
+  border-color: var(--hairline-strong);
+  transition: border-color 200ms ease;
+}
+
+/* Selection: phosphor highlight to stay in palette. */
+::selection {
+  background: var(--phosphor-glow);
+  color: var(--bone);
+}
+
+/* Decorative meter bar — thin segmented bar for budget / progress. */
+.meter {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 2px;
+  height: 6px;
+}
+.meter-cell {
+  background: var(--bone-faint);
+  height: 100%;
+}
+.meter-cell.on {
+  background: var(--phosphor);
+  box-shadow: 0 0 4px var(--phosphor-glow);
+}
+.meter-cell.warn {
+  background: var(--amber);
+}
+.meter-cell.over {
+  background: var(--crimson);
+}
+
+/* Disable selection on decorative chrome. */
+.chrome {
+  user-select: none;
 }

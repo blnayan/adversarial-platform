@@ -69,6 +69,31 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 | ✅ 4.1 | **Langfuse traces (cloud, env-gated)** | Tracer interface + Langfuse production impl; recordLlmCall fans out to it. All 3 LLM tiers automatically emit generations with role + model + usage + lineage metadata. Opt-in via `LANGFUSE_PUBLIC_KEY` / `SECRET_KEY` / `BASE_URL`. Trace-of-prompt-content + dashboards-from-rubric-gold-set still slice debt. |
 | ✅ 4.2 | **Cost analysis report** | `llm_calls` table captures every LLM round-trip with role + tokens + latency + cost (snapshotted at insert). All three LLM tiers instrumented. `pnpm costs:report` aggregates totals + per-agent + per-model. [`docs/cost-analysis.md`](./docs/cost-analysis.md) walks scale projection from 100 → 100K runs/day with architectural changes per tier. |
 
+## Phase 5 — Operator UI control plane
+
+The UI graduates from a findings viewer into the platform's primary control
+surface. Each slice is a vertical cut (UI + any required API/DB) so the
+operator can *do* the thing end-to-end, not just see it.
+
+| # | Slice | Done when |
+| --- | --- | --- |
+| ✅ 5.0 | **Overview / mission control** | `/` renders live tiles for active campaigns, in-flight runs, pending approvals, and today's spend backed by `GET /overview`; recent-verdicts feed below; watchroom dark-mode design (Fraunces / DM Sans / JetBrains Mono). |
+| 🟡 5.1 | **Approvals queue (split-pane)** | `/approvals` lists pending-review findings; selecting one renders attack spec + transcript + judge verdict alongside inline approve/reject with keyboard shortcuts. |
+| ⬜ 5.2 | **SSE event stream** | `GET /events` emits run-completed / verdict-rendered / approval-decided events; overview tiles and approvals queue refresh without polling. |
+| ⬜ 5.3 | **Campaigns list + detail** | `/campaigns` shows every campaign with progress + spend; `/campaigns/:id` lists runs with verdicts and deep-links to transcripts. |
+| ⬜ 5.4 | **Campaign control actions** | Start / pause / cancel on a campaign card hit `POST /campaigns/:id/{start,pause,cancel}` and reflect new status in the UI within the next event tick. |
+| ⬜ 5.5 | **Create-campaign wizard** | `/campaigns/new` (target → categories → budget) creates a campaign via `POST /campaigns` and routes to its detail page. |
+| ⬜ 5.6 | **Findings table upgrade** | `/findings` supports facet filters (severity, category, target, status) with URL-state and a Linear-style status column (`new → triaged → approved → documented → closed`). |
+| ⬜ 5.7 | **Finding reproduce action** | A "Reproduce" button on `/findings/:id` re-runs the persisted attack spec via `POST /runs` and renders verdict diff vs. the original. |
+| ⬜ 5.8 | **Attack catalog + proposal lane** | `/attacks` groups cases by `source` (seed / mutation / proposed) with detail views showing variants + run history; proposed lane supports reviewer promote/reject. |
+| ⬜ 5.9 | **Coverage matrix** | `/coverage` renders a threat-category × target heatmap from attempts + successes; each cell deep-links to a filtered runs view and a "seed campaign here" action. |
+| ⬜ 5.10 | **Cost dashboard** | `/cost` aggregates `llm_calls` into per-role / per-model burn for today + week with a daily budget threshold visualized. |
+| ⬜ 5.11 | **Targets admin** | `/targets` lists registered targets + allowlisted categories; metadata edits persist via `PATCH /targets/:id` (secrets stay env-only per CLAUDE.md rule 6). |
+| ⬜ 5.12 | **Global kill-switch + paused banner** | Header kill-switch toggles a `platform_state.paused` flag that orchestrator + executor honor; a global banner reflects paused state across pages. |
+| ⬜ 5.13 | **Command palette** | ⌘K opens a palette covering page navigation plus parameterized commands ("start campaign X", "approve filtered findings"). |
+| ⬜ 5.14 | **Audit log drawer** | A right-side drawer lists approval / campaign-control / kill-switch events from a new `audit_log` table with actor + timestamp. |
+| ⬜ 5.15 | **Reports + share links** | `/reports` lists documented findings with one-click PDF export and a read-only share-token route (`/r/:token`) that renders the report without auth. |
+
 ---
 
 ## Explicitly out of scope for Week 3

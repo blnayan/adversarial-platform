@@ -1,4 +1,4 @@
-import type { ApprovalResult, Finding } from "./types.js";
+import type { ApprovalResult, Finding, Overview } from "./types.js";
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -38,6 +38,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(res.status, message, code);
   }
   return body as T;
+}
+
+export async function getOverview(): Promise<Overview> {
+  return request<Overview>("/api/overview");
 }
 
 export async function listFindings(): Promise<Finding[]> {
