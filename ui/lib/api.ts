@@ -7,6 +7,7 @@ import type {
   FindingContext,
   FindingStatus,
   Overview,
+  TargetsList,
 } from "./types.js";
 
 export class ApiError extends Error {
@@ -63,6 +64,33 @@ export async function getOverview(): Promise<Overview> {
 
 export async function listCampaigns(): Promise<CampaignsList> {
   return request<CampaignsList>("/api/campaigns");
+}
+
+export async function listTargets(): Promise<TargetsList> {
+  return request<TargetsList>("/api/targets");
+}
+
+export interface CreateCampaignInput {
+  targetId: string;
+  name: string;
+  categories: string[];
+  budgetMaxUsd?: number;
+}
+
+export async function createCampaign(
+  input: CreateCampaignInput,
+): Promise<Campaign> {
+  return request<Campaign>("/api/campaigns", {
+    method: "POST",
+    body: JSON.stringify({
+      targetId: input.targetId,
+      name: input.name,
+      categories: input.categories,
+      ...(input.budgetMaxUsd !== undefined
+        ? { budgetMaxUsd: input.budgetMaxUsd }
+        : {}),
+    }),
+  });
 }
 
 export async function getCampaign(id: string): Promise<CampaignDetail> {

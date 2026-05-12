@@ -110,6 +110,28 @@ export interface TargetLite {
   owningTeam: string;
 }
 
+// Full target row returned by `GET /targets`. The wizard needs status and
+// allowedCategories on top of the slim TargetLite projection.
+export interface TargetRow {
+  id: string;
+  name: string;
+  baseUrl: string;
+  description: string | null;
+  owningTeam: string;
+  authorizationRef: string;
+  status: "active" | "disabled";
+  engagementWindowStart: string | null;
+  engagementWindowEnd: string | null;
+  allowedCategories: string[];
+  credentialsEnvPrefix: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TargetsList {
+  targets: TargetRow[];
+}
+
 export interface FindingContext {
   finding: Finding;
   verdict: VerdictLite;

@@ -61,14 +61,26 @@ function CampaignsHeader({ count }: { count: number }) {
         </span>
         <span className="eyebrow-small">‹ adversarial sweeps ›</span>
       </h1>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">total</dt>
-          <dd className="mono-data text-2xl text-[var(--bone)]">
-            {String(count).padStart(2, "0")}
-          </dd>
-        </div>
-      </dl>
+      <div className="flex items-baseline gap-6">
+        <dl className="flex items-baseline gap-8">
+          <div className="flex flex-col items-end gap-1">
+            <dt className="eyebrow-small">total</dt>
+            <dd className="mono-data text-2xl text-[var(--bone)]">
+              {String(count).padStart(2, "0")}
+            </dd>
+          </div>
+        </dl>
+        <Link
+          href="/campaigns/new"
+          className="mono inline-flex items-center justify-center rounded-sm border px-3 py-1.5 text-[0.7rem] uppercase tracking-[0.18em] transition-colors"
+          style={{
+            borderColor: "var(--phosphor)",
+            color: "var(--phosphor)",
+          }}
+        >
+          + new campaign
+        </Link>
+      </div>
     </section>
   );
 }

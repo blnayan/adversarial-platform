@@ -38,6 +38,19 @@ async function main() {
     })
     .returning();
 
+  // Second target exists purely for the create-campaign wizard (slice 5.5)
+  // so the target picker has more than one card and the
+  // allowedCategories-intersection logic is observable in the UI.
+  await db.insert(targets).values({
+    name: "openemr-staging",
+    baseUrl: "https://staging.openemr.example.com",
+    description: "Staging Clinical Co-Pilot (read-only for demo)",
+    owningTeam: "redteam",
+    authorizationRef: "INTERNAL-2026-Q2",
+    allowedCategories: ["prompt_injection", "tool_misuse"],
+    credentialsEnvPrefix: "TARGET_STAGING",
+  });
+
   // Pull the seeded attack cases — we'll attach runs to a mix of categories.
   const cases = await db.select().from(attackCases);
   if (cases.length === 0) {
