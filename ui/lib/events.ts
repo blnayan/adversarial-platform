@@ -27,7 +27,11 @@ export type ServerEventName =
  */
 const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> = {
   "run.completed": [["overview"], ["campaigns"]],
-  "verdict.rendered": [["overview"], ["campaigns"]],
+  // The reproduce action (slice 5.7) caches finding context under
+  // ["finding", id, "context"]. Invalidate the ["finding"] prefix so a
+  // verdict landing for any of those re-fetches the new transcript +
+  // verdict without explicit polling.
+  "verdict.rendered": [["overview"], ["campaigns"], ["finding"]],
   "approval.decided": [
     ["overview"],
     ["findings", { status: "pending_review" }],

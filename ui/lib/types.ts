@@ -140,6 +140,30 @@ export interface FindingContext {
   target: TargetLite;
 }
 
+// Reproduce action — slice 5.7. The server returns a slim snapshot of the
+// original verdict so the UI can diff without re-fetching context; the
+// new run is the full row (executor returns it that way); the new verdict
+// is null if the executor failed to judge.
+export type ReproduceDelta =
+  | "still_exploitable"
+  | "fixed"
+  | "regressed"
+  | "no_change";
+
+export interface ReproduceOriginalVerdict {
+  id: string;
+  classification: VerdictClass;
+  rubricVersion: string;
+  judgedAt: string;
+}
+
+export interface ReproduceResult {
+  originalVerdict: ReproduceOriginalVerdict;
+  newRun: RunLite;
+  newVerdict: VerdictLite | null;
+  delta: ReproduceDelta;
+}
+
 // ---------------------------------------------------------------------------
 // Campaigns — slice 5.3.
 // ---------------------------------------------------------------------------

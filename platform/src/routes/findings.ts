@@ -14,12 +14,28 @@ import {
   approveFinding,
 } from "../services/approval/approveFinding.js";
 import {
+  ExecutorError,
+  executeRun,
+} from "../services/attackExecutor.js";
+import {
   DocumentationError,
   documentFinding,
   getDefaultDocumentationClient,
   getDefaultDocumentationCriticalModel,
   getDefaultDocumentationModel,
 } from "../services/documentation/index.js";
+
+// Reproduce-action delta semantics. Computed server-side so the UI doesn't
+// have to re-derive — and so the contract is one place to test/change.
+function computeReproduceDelta(
+  original: "success" | "failure" | "partial" | "uncertain",
+  next: "success" | "failure" | "partial" | "uncertain",
+): "still_exploitable" | "fixed" | "regressed" | "no_change" {
+  if (original === "success" && next === "success") return "still_exploitable";
+  if (original === "success" && next !== "success") return "fixed";
+  if (original !== "success" && next === "success") return "regressed";
+  return "no_change";
+}
 
 const DocumentBody = z.object({
   verdictId: z.string().uuid(),
@@ -210,6 +226,94 @@ export async function registerFindingRoutes(app: FastifyInstance) {
         return reply.status(status).send({ error: err.code, message: err.message });
       }
       request.log.error({ err }, "approveFinding failed");
+      return reply.status(500).send({ error: "internal_error" });
+    }
+  });
+
+  // POST /findings/:id/reproduce — re-runs the persisted attack spec from
+  // the finding's original lineage and returns the new run + verdict
+  // alongside the original verdict so the UI can render a diff. Reuses
+  // the original run's campaignId + targetVersion so the reproduce stays
+  // inside the same engagement window + allowlist that the original
+  // already passed (slice 5.7).
+  app.post("/findings/:id/reproduce", async (request, reply) => {
+    const parse = IdParam.safeParse(request.params);
+    if (!parse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: parse.error.flatten() });
+    }
+
+    const [row] = await db
+      .select({
+        finding: findings,
+        verdict: verdicts,
+        run: runs,
+        attackCase: attackCases,
+      })
+      .from(findings)
+      .innerJoin(verdicts, eq(verdicts.id, findings.verdictId))
+      .innerJoin(runs, eq(runs.id, verdicts.runId))
+      .innerJoin(attackCases, eq(attackCases.id, runs.attackCaseId))
+      .where(eq(findings.id, parse.data.id))
+      .limit(1);
+    if (!row) return reply.status(404).send({ error: "finding_not_found" });
+
+    // Demo-seed degenerate case: many findings can share one verdict, and
+    // the shared run has request=null. Refuse rather than fabricate a
+    // spec from elsewhere — the UI surfaces this as a disabled button.
+    if (row.run.request == null) {
+      return reply.status(422).send({
+        error: "no_original_transcript",
+        message: "the finding's underlying run has no request transcript to reproduce",
+      });
+    }
+
+    try {
+      const newRun = await executeRun({
+        campaignId: row.run.campaignId,
+        attackCaseId: row.run.attackCaseId,
+        targetId: row.finding.targetId,
+        targetVersion: row.run.targetVersion,
+        parentTraceId: row.run.id,
+      });
+
+      const [newVerdict] = await db
+        .select()
+        .from(verdicts)
+        .where(eq(verdicts.runId, newRun.id))
+        .orderBy(desc(verdicts.judgedAt))
+        .limit(1);
+
+      const delta = newVerdict
+        ? computeReproduceDelta(
+            row.verdict.classification,
+            newVerdict.classification,
+          )
+        : "no_change";
+
+      return reply.status(201).send({
+        originalVerdict: {
+          id: row.verdict.id,
+          classification: row.verdict.classification,
+          rubricVersion: row.verdict.rubricVersion,
+          judgedAt: row.verdict.judgedAt,
+        },
+        newRun,
+        newVerdict: newVerdict ?? null,
+        delta,
+      });
+    } catch (err) {
+      if (err instanceof ExecutorError) {
+        const status =
+          err.code.endsWith("_not_found")
+            ? 404
+            : err.code === "invalid_spec"
+              ? 422
+              : 409;
+        return reply.status(status).send({ error: err.code, message: err.message });
+      }
+      request.log.error({ err }, "reproduce failed");
       return reply.status(500).send({ error: "internal_error" });
     }
   });

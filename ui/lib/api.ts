@@ -7,6 +7,7 @@ import type {
   FindingContext,
   FindingStatus,
   Overview,
+  ReproduceResult,
   Severity,
   TargetsList,
 } from "./types.js";
@@ -178,6 +179,13 @@ export interface ApproveInput {
   approverRole: "reviewer" | "admin";
   decision: "approve" | "reject";
   comment?: string;
+}
+
+export async function reproduceFinding(id: string): Promise<ReproduceResult> {
+  return request<ReproduceResult>(
+    `/api/findings/${encodeURIComponent(id)}/reproduce`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
 }
 
 export async function approveFinding(input: ApproveInput): Promise<ApprovalResult> {
