@@ -34,15 +34,12 @@ const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> 
   // The reproduce action (slice 5.7) caches finding context under
   // ["finding", id, "context"]. Invalidate the ["finding"] prefix so a
   // verdict landing for any of those re-fetches the new transcript +
-  // verdict without explicit polling.
-  // Coverage cells depend on the latest verdict per run; invalidate
-  // ["coverage"] so the matrix updates push-driven. Cost likewise
-  // depends on each call's recorded spend (slice 5.10).
+  // verdict without explicit polling. Cost likewise depends on each
+  // call's recorded spend (slice 5.10).
   "verdict.rendered": [
     ["overview"],
     ["campaigns"],
     ["finding"],
-    ["coverage"],
     ["cost"],
   ],
   "approval.decided": [
@@ -53,14 +50,10 @@ const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> 
   "campaign.paused": [["overview"], ["campaigns"]],
   "campaign.completed": [["overview"], ["campaigns"]],
   "campaign.aborted": [["overview"], ["campaigns"]],
-  // Promotion/rejection of an attack case changes what's available to
-  // run against each target; invalidate both the attack catalog list
-  // (slice 5.8) and the coverage matrix (slice 5.9).
-  "attack_case.promoted": [["attack-cases"], ["coverage"]],
+  "attack_case.promoted": [["attack-cases"]],
   // Slice 5.11 — PATCH /targets/:id emits target.updated; the admin page
-  // (and the new-campaign wizard's target picker) read ["targets"]. The
-  // coverage matrix also indexes by target name, so refresh it too.
-  "target.updated": [["targets"], ["coverage"]],
+  // (and the new-campaign wizard's target picker) read ["targets"].
+  "target.updated": [["targets"]],
 };
 
 /**

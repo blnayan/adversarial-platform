@@ -38,9 +38,9 @@ export default function CampaignNewPage() {
 
   const targets = (data as TargetsList | undefined)?.targets ?? [];
 
-  // Coverage deep-link (slice 5.9): /campaigns/new?targetId=...&category=...
-  // pre-fills the target + category once targets load. Read once on first
-  // successful load; subsequent renders don't override operator edits.
+  // Pre-fill from query params (?targetId=...&category=...) once targets
+  // load — read once on first successful load; subsequent renders don't
+  // override operator edits.
   const initialTargetId = searchParams?.get("targetId") ?? null;
   const initialCategory = searchParams?.get("category") ?? null;
   const prefilledRef = useRef(false);

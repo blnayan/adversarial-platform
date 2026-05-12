@@ -14,7 +14,7 @@ const nextConfig = {
     return [
       { source: "/campaigns", destination: "/operations/campaigns", permanent: false },
       { source: "/campaigns/new", destination: "/operations/campaigns/new", permanent: false },
-      { source: "/coverage", destination: "/operations/coverage", permanent: false },
+      { source: "/coverage", destination: "/operations/campaigns", permanent: false },
       { source: "/attacks", destination: "/operations/attacks", permanent: false },
       { source: "/cost", destination: "/", permanent: false },
     ];

@@ -86,7 +86,7 @@ operator can *do* the thing end-to-end, not just see it.
 | ✅ 5.6 | **Findings table upgrade** | `/findings` rebuilt as a dense table with severity/category/target/status facet chips, URL-state sync via `useSearchParams` + `router.replace`, and a Linear-style 4-stage status track (`draft → pending_review → open → resolved`, `false_positive` rendered off-track). `GET /findings` accepts comma-separated multi-value facets validated by Zod. |
 | ✅ 5.7 | **Finding reproduce action** | A crimson "Reproduce" button on `/findings/:id` POSTs to `/findings/:id/reproduce` (server-side lineage lookup → `executeRun` → new verdict) and renders an original-vs-new verdict diff with a delta badge (`still_exploitable` / `fixed` / `regressed` / `no_change`); degrades to disabled with helper text when the original run has no transcript. |
 | ✅ 5.8 | **Attack catalog + proposal lane** | `/attacks` groups cases by `source` (seed / mutation / promoted_finding / proposed) into dense lanes with server-side `runCount`; `/attacks/:id` renders the attack spec JSON + recent-runs table; proposed lane has inline Promote / Reject mutations against new `POST /attack-cases/:id/{promote,reject}` routes that emit `attack_case.promoted` on the bus. |
-| ✅ 5.9 | **Coverage matrix** | `/coverage` renders a threat-category × target heatmap from attempts + successes; each cell deep-links to a filtered runs view and a "seed campaign here" action. |
+| ⛔ 5.9 | **Coverage matrix** | ~~`/coverage` heatmap of category × target attempts + successes~~ — landed at commit `a134736` but **removed in slice 5.17** as redundant at MVP scale: the orchestrator's `pickNextCampaign` already does coverage analysis programmatically. |
 | ✅ 5.10 | **Cost dashboard** | `/cost` aggregates `llm_calls` into per-role / per-model burn for today + week with a daily budget threshold visualized. |
 | ✅ 5.11 | **Targets admin** | `/targets` lists registered targets + allowlisted categories; metadata edits persist via `PATCH /targets/:id` (secrets stay env-only per CLAUDE.md rule 6). |
 | ⬜ 5.12 | **Global kill-switch + paused banner** | Header kill-switch toggles a `platform_state.paused` flag that orchestrator + executor honor; a global banner reflects paused state across pages. |
@@ -94,6 +94,7 @@ operator can *do* the thing end-to-end, not just see it.
 | ⬜ 5.14 | **Audit log drawer** | A right-side drawer lists approval / campaign-control / kill-switch events from a new `audit_log` table with actor + timestamp. |
 | ⬜ 5.15 | **Reports + share links** | `/reports` lists documented findings with one-click PDF export and a read-only share-token route (`/r/:token`) that renders the report without auth. |
 | ✅ 5.16 | **Navigation consolidation** | Operations route group (`/operations/{campaigns,coverage,attacks}`) with shared tab layout; cost dashboard absorbed into Watchroom as `<CostBurnPanel>`; old paths 302-redirect; top nav drops from 8 to 5 items. |
+| ✅ 5.17 | **Remove Coverage matrix** | Drop `/operations/coverage`, `GET /coverage`, `getCoverage` helper, Coverage types, SSE invalidations, integration + UI tests; `/coverage` now 302s to `/operations/campaigns`. Reverses slice 5.9 — Operations tabs simplify to Campaigns / Attacks. |
 
 ---
 

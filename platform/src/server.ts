@@ -3,7 +3,6 @@ import { config } from "./config.js";
 import { registerAttackCaseRoutes } from "./routes/attackCases.js";
 import { registerCampaignRoutes } from "./routes/campaigns.js";
 import { registerCostsRoutes } from "./routes/costs.js";
-import { registerCoverageRoutes } from "./routes/coverage.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerFindingRoutes } from "./routes/findings.js";
 import { registerOrchestratorRoutes } from "./routes/orchestrator.js";
@@ -33,7 +32,6 @@ export async function buildServer() {
   await registerOrchestratorRoutes(app);
   await registerFindingRoutes(app);
   await registerOverviewRoutes(app);
-  await registerCoverageRoutes(app);
   await registerCostsRoutes(app);
   await registerEventRoutes(app);
 
