@@ -5,6 +5,7 @@ import type {
   Campaign,
   CampaignDetail,
   CampaignsList,
+  CostSummary,
   Coverage,
   Finding,
   FindingContext,
@@ -69,6 +70,10 @@ export async function getOverview(): Promise<Overview> {
 
 export async function getCoverage(): Promise<Coverage> {
   return request<Coverage>("/api/coverage");
+}
+
+export async function getCostSummary(): Promise<CostSummary> {
+  return request<CostSummary>("/api/costs/summary");
 }
 
 export async function listCampaigns(): Promise<CampaignsList> {

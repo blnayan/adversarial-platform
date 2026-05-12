@@ -27,18 +27,22 @@ export type ServerEventName =
  * refreshes both `["campaigns"]` (list) and `["campaigns", id]` (detail).
  */
 const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> = {
-  "run.completed": [["overview"], ["campaigns"]],
+  // Each new run or verdict shifts today's `llm_calls` totals, so the
+  // cost dashboard (slice 5.10) invalidates on the same events.
+  "run.completed": [["overview"], ["campaigns"], ["cost"]],
   // The reproduce action (slice 5.7) caches finding context under
   // ["finding", id, "context"]. Invalidate the ["finding"] prefix so a
   // verdict landing for any of those re-fetches the new transcript +
   // verdict without explicit polling.
   // Coverage cells depend on the latest verdict per run; invalidate
-  // ["coverage"] so the matrix updates push-driven.
+  // ["coverage"] so the matrix updates push-driven. Cost likewise
+  // depends on each call's recorded spend (slice 5.10).
   "verdict.rendered": [
     ["overview"],
     ["campaigns"],
     ["finding"],
     ["coverage"],
+    ["cost"],
   ],
   "approval.decided": [
     ["overview"],

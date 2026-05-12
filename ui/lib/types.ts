@@ -325,6 +325,38 @@ export interface Coverage {
   generatedAt: string;
 }
 
+// ---------------------------------------------------------------------------
+// Cost dashboard — slice 5.10.
+// ---------------------------------------------------------------------------
+
+export interface CostBreakdown {
+  callCount: number;
+  costUsd: number;
+  tokens: number;
+}
+
+export interface CostDailyPoint {
+  date: string; // YYYY-MM-DD in UTC
+  costUsd: number;
+  callCount: number;
+}
+
+export interface CostSummary {
+  window: {
+    since: string;
+    until: string;
+  };
+  totals: {
+    callCount: number;
+    costUsd: number;
+    tokens: number;
+    callsWithoutPricing: number;
+  };
+  byAgent: Record<string, CostBreakdown>;
+  byModel: Record<string, CostBreakdown>;
+  daily: CostDailyPoint[];
+}
+
 export interface Overview {
   activeCampaigns: number;
   inFlightRuns: number;

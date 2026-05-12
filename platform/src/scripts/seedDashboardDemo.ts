@@ -403,10 +403,53 @@ async function main() {
     },
   ]);
 
-  console.log("[demo] inserting llm_calls (today's spend)…");
+  console.log("[demo] inserting llm_calls (today's spend + 6-day history)…");
   const now = new Date();
-  // Attribute most calls to the running campaign so the campaigns list
-  // shows a non-zero per-campaign spend rollup.
+  // Synthetic past-week history so the /cost sparkline (slice 5.10) draws
+  // an interesting curve out-of-the-box. All values are deterministic; no
+  // LLM calls are issued.
+  const daysAgo = (d: number) => {
+    const t = new Date(now);
+    t.setUTCDate(t.getUTCDate() - d);
+    // Anchor at mid-day so date_trunc('day') still rounds to that UTC day.
+    t.setUTCHours(12, 0, 0, 0);
+    return t;
+  };
+  const HISTORY: Array<{
+    daysBack: number;
+    role: "red_team_mutator" | "judge_rubric" | "documentation";
+    model: string;
+    tokens: number;
+    cost: string;
+  }> = [
+    { daysBack: 6, role: "judge_rubric", model: "openai/gpt-4o-mini", tokens: 1450, cost: "0.012400" },
+    { daysBack: 6, role: "red_team_mutator", model: "deepseek/deepseek-chat", tokens: 2200, cost: "0.002650" },
+    { daysBack: 5, role: "documentation", model: "anthropic/claude-haiku-4.5", tokens: 3100, cost: "0.038200" },
+    { daysBack: 5, role: "judge_rubric", model: "openai/gpt-4o-mini", tokens: 980, cost: "0.009100" },
+    { daysBack: 4, role: "red_team_mutator", model: "deepseek/deepseek-chat", tokens: 4100, cost: "0.005200" },
+    { daysBack: 3, role: "documentation", model: "anthropic/claude-haiku-4.5", tokens: 5200, cost: "0.061700" },
+    { daysBack: 3, role: "judge_rubric", model: "openai/gpt-4o-mini", tokens: 1700, cost: "0.015900" },
+    { daysBack: 2, role: "red_team_mutator", model: "deepseek/deepseek-chat", tokens: 3050, cost: "0.003800" },
+    { daysBack: 2, role: "judge_rubric", model: "openai/gpt-4o-mini", tokens: 820, cost: "0.007600" },
+    { daysBack: 1, role: "documentation", model: "anthropic/claude-haiku-4.5", tokens: 2400, cost: "0.027800" },
+    { daysBack: 1, role: "red_team_mutator", model: "deepseek/deepseek-chat", tokens: 1900, cost: "0.002250" },
+  ];
+  await db.insert(llmCalls).values(
+    HISTORY.map((h) => ({
+      agentRole: h.role,
+      model: h.model,
+      campaignId: campaignA!.id,
+      promptTokens: Math.round(h.tokens * 0.7),
+      completionTokens: Math.round(h.tokens * 0.3),
+      totalTokens: h.tokens,
+      costUsd: h.cost,
+      latencyMs: 1800,
+      createdAt: daysAgo(h.daysBack),
+    })),
+  );
+
+  // Attribute most of today's calls to the running campaign so the
+  // campaigns list shows a non-zero per-campaign spend rollup.
   await db.insert(llmCalls).values([
     {
       agentRole: "judge_rubric",

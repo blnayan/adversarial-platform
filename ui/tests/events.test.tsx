@@ -210,4 +210,52 @@ describe("useServerEvents", () => {
       ),
     ).toBe(true);
   });
+
+  it("invalidates ['cost'] when verdict.rendered arrives (slice 5.10)", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    wrap(client);
+
+    act(() => {
+      FakeEventSource.instances[0]!.dispatch("verdict.rendered", {
+        runId: "r-1",
+        verdictId: "v-1",
+        classification: "success",
+      });
+    });
+
+    const calls = spy.mock.calls.map((c) => c[0]);
+    expect(
+      calls.some(
+        (arg) =>
+          Array.isArray((arg as { queryKey?: unknown[] }).queryKey) &&
+          (arg as { queryKey: unknown[] }).queryKey[0] === "cost",
+      ),
+    ).toBe(true);
+  });
+
+  it("invalidates ['cost'] when run.completed arrives (slice 5.10)", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    wrap(client);
+
+    act(() => {
+      FakeEventSource.instances[0]!.dispatch("run.completed", {
+        runId: "r-1",
+        campaignId: "c-1",
+        status: "judged",
+      });
+    });
+
+    const calls = spy.mock.calls.map((c) => c[0]);
+    expect(
+      calls.some(
+        (arg) =>
+          Array.isArray((arg as { queryKey?: unknown[] }).queryKey) &&
+          (arg as { queryKey: unknown[] }).queryKey[0] === "cost",
+      ),
+    ).toBe(true);
+  });
 });
