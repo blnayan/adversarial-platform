@@ -89,6 +89,7 @@ Workflow for schema changes:
 | GET    | `/campaigns/:id`     | Fetch a campaign                              |
 | POST   | `/campaigns/:id/start` | Enqueue all matching cases onto the queue   |
 | POST   | `/regressions/run`   | Replay every known exploit against a target version |
+| POST   | `/orchestrator/next` | Suggest the next campaign / regression / idle reason |
 | POST   | `/attack-cases`      | Register a seed or promoted attack case       |
 | GET    | `/attack-cases/:id`  | Fetch an attack case                          |
 | POST   | `/runs`              | Execute one attack-case against a target      |

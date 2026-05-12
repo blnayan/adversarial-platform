@@ -56,7 +56,7 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 
 | # | Slice | Done when |
 | --- | --- | --- |
-| ⬜ 3.0 | **Orchestrator** | Deterministic scheduler reads coverage gaps + finding backlog + cost-per-finding + recent target changes, picks next campaign. Idle state has an explicit `idle_reason` (per phase3 §8). |
+| ✅ 3.0 | **Orchestrator** | `pickNextCampaign({targetName, targetVersion})` + `POST /orchestrator/next`. Deterministic, no LLM. Priority: outstanding-regression > under-covered category > explicit idle. Reads attack-case registry + run/verdict history. Mutation-yield-plateau + cost-per-finding signals are slice debt. |
 | ⬜ 3.1 | **Judge — rubric tier** | LLM rubric layer (GPT-5-mini, family-separated from Red Team) handles cases the deterministic layer marks `uncertain` or `partial`. Versioned rubric pack + gold-set CI gate. |
 | ⬜ 3.2 | **Documentation Agent** | Confirmed finding → professional vulnerability report (the six required fields from the PRD). Routine reports auto-file; critical reports queue for approval. |
 | ⬜ 3.3 | **Approval gates** | `POST /approvals/:id/approve` with role checks. Dual approval required for critical-severity findings. |
