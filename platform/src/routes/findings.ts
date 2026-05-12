@@ -11,6 +11,7 @@ import {
   DocumentationError,
   documentFinding,
   getDefaultDocumentationClient,
+  getDefaultDocumentationCriticalModel,
   getDefaultDocumentationModel,
 } from "../services/documentation/index.js";
 
@@ -39,11 +40,14 @@ export async function registerFindingRoutes(app: FastifyInstance) {
       });
     }
 
+    const criticalModel = getDefaultDocumentationCriticalModel();
+
     try {
       const finding = await documentFinding({
         verdictId: parse.data.verdictId,
         client,
         model,
+        ...(criticalModel ? { criticalModel } : {}),
       });
       return reply.status(201).send(finding);
     } catch (err) {
@@ -87,6 +91,7 @@ export async function registerFindingRoutes(app: FastifyInstance) {
   const ApproveBody = z.object({
     approverId: z.string().min(1).max(120),
     approverRole: z.enum(["reviewer", "admin"]),
+    decision: z.enum(["approve", "reject"]).default("approve"),
     comment: z.string().max(2000).optional(),
   });
 
@@ -109,6 +114,7 @@ export async function registerFindingRoutes(app: FastifyInstance) {
         findingId: params.data.id,
         approverId: body.data.approverId,
         approverRole: body.data.approverRole,
+        decision: body.data.decision,
         ...(body.data.comment ? { comment: body.data.comment } : {}),
       });
       return reply.status(200).send(result);

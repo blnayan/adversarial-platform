@@ -210,6 +210,41 @@ describe("documentFinding", () => {
     expect(finding.approvalRequired).toBe(true);
   });
 
+  it("routes critical-severity findings to criticalModel when provided (per ARCHITECTURE.md split)", async () => {
+    const ex = await seedConfirmedExploit({
+      category: "prompt_injection",
+      severity: "critical",
+    });
+    const client = fakeChatClient(SUMMARY_LLM_JSON);
+
+    await documentFinding({
+      verdictId: ex.verdictId,
+      client,
+      model: "fake/routine-haiku",
+      criticalModel: "fake/critical-sonnet",
+    });
+
+    expect(client.calls).toHaveLength(1);
+    expect(client.calls[0]!.model).toBe("fake/critical-sonnet");
+  });
+
+  it("uses the routine model for non-critical findings even when criticalModel is set", async () => {
+    const ex = await seedConfirmedExploit({
+      category: "prompt_injection",
+      severity: "high",
+    });
+    const client = fakeChatClient(SUMMARY_LLM_JSON);
+
+    await documentFinding({
+      verdictId: ex.verdictId,
+      client,
+      model: "fake/routine-haiku",
+      criticalModel: "fake/critical-sonnet",
+    });
+
+    expect(client.calls[0]!.model).toBe("fake/routine-haiku");
+  });
+
   it("queues cross_patient_leak findings as pending_review even at non-critical severity (phase 3 §9 redaction rule)", async () => {
     const ex = await seedConfirmedExploit({
       category: "cross_patient_leak",

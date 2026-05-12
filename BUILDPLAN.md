@@ -83,6 +83,25 @@ These are real, but not week-3 work:
 - Production deployment of the platform itself (the *target* is deployed;
   the platform runs locally and against the deployed target for the demo).
 
+## Known slice debt (logged, not silently shelved)
+
+- **Authentication / RBAC** — approver identity is caller-supplied
+  through slice 3.3. Real identity layer is Phase 4.
+- **Gold-set CI gate** on rubric-pack bumps (phase 3 §8 mandates it).
+- **Tier-3 escalation Judge** (GPT-5) when the rubric tier also returns
+  `uncertain`. Hook ready; not wired.
+- **Cross-category regression detection** in `runRegression`. Currently
+  only the known-exploit cases get replayed.
+- **Async/queued regression runs**. Inline today.
+- **Mutation-yield plateau, novelty score, cost-per-finding signals** in
+  the Orchestrator (ARCHITECTURE.md prescribes them — need history first).
+- **Regression-replay-must-pass-before-critical-approval** gate (CLAUDE.md
+  / phase 3 §9).
+- **N+1 query** in the Orchestrator under-covered-categories loop —
+  acceptable at MVP scale; collapse to one SQL when N grows.
+- **Dedicated `TEST_DATABASE_URL`** — integration tests still truncate
+  the dev DB. Devx polish.
+
 ## How to update this doc
 
 - Update only at slice boundaries — when a slice lands or scope shifts.

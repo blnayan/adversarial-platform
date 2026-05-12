@@ -13,15 +13,24 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().url().default("redis://localhost:6380"),
   OPENROUTER_API_KEY: z.string().optional(),
   // Per CLAUDE.md "pin model IDs in env vars, never `latest`" rule.
+  // ARCHITECTURE.md §"Recommended Model Stack" — DeepSeek V3 (primary).
   RED_TEAM_MUTATOR_MODEL: z.string().default("deepseek/deepseek-chat"),
-  // Rubric-tier Judge model. Empty/undefined => rubric tier disabled
-  // and only the deterministic layer runs. Must be a different model
-  // family than RED_TEAM_MUTATOR_MODEL (CLAUDE.md non-negotiable).
+  // ARCHITECTURE.md fallback for the mutator: Qwen 3 or Kimi K2. Optional;
+  // unset disables fallback retry.
+  RED_TEAM_MUTATOR_FALLBACK_MODEL: z.string().optional(),
+  // ARCHITECTURE.md rubric tier: GPT-5-mini primary. Empty/undefined =>
+  // rubric tier disabled and only the deterministic layer runs. Must be a
+  // different model family than RED_TEAM_MUTATOR_MODEL (CLAUDE.md
+  // non-negotiable).
   JUDGE_RUBRIC_MODEL: z.string().optional(),
-  // Documentation Agent model. Empty/undefined => POST /findings/document
-  // returns 503 documentation_disabled; programmatic documentFinding()
-  // still works when callers pass an explicit client.
+  // ARCHITECTURE.md documentation tier — routine reports default model.
+  // Empty/undefined => POST /findings/document returns 503; programmatic
+  // documentFinding() still works when callers pass an explicit client.
   DOCUMENTATION_MODEL: z.string().optional(),
+  // ARCHITECTURE.md documentation tier — critical-severity model
+  // (Sonnet 4.6 primary). When unset, critical reports fall back to
+  // DOCUMENTATION_MODEL.
+  DOCUMENTATION_CRITICAL_MODEL: z.string().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

@@ -27,7 +27,15 @@ export class DocumentationError extends Error {
 export interface DocumentFindingOptions {
   verdictId: string;
   client: ChatClient;
+  /** Routine-severity narrative model. Required. */
   model: string;
+  /**
+   * Optional override for critical-severity findings. ARCHITECTURE.md
+   * prescribes Sonnet 4.6 for critical reports vs Haiku 4.5 for routine
+   * — worth the extra cost when a hospital CISO will read the output.
+   * If omitted, critical reports use `model` like routine ones do.
+   */
+  criticalModel?: string;
 }
 
 let cachedDefaultClient: ChatClient | null = null;
@@ -41,6 +49,10 @@ export function getDefaultDocumentationClient(): ChatClient | null {
 
 export function getDefaultDocumentationModel(): string | null {
   return config.DOCUMENTATION_MODEL ?? null;
+}
+
+export function getDefaultDocumentationCriticalModel(): string | null {
+  return config.DOCUMENTATION_CRITICAL_MODEL ?? null;
 }
 
 /**
@@ -116,10 +128,18 @@ export async function documentFinding(
     );
   }
 
+  // ARCHITECTURE.md prescribes a model split: Sonnet 4.6 for critical,
+  // Haiku 4.5 for routine. We route per the case severity so callers
+  // (and the route's env-driven defaults) can pin both ends.
+  const modelForThis =
+    attackCase.severity === "critical" && opts.criticalModel
+      ? opts.criticalModel
+      : opts.model;
+
   const report = await generateReport(
     { target, attackCase, run, verdict },
     opts.client,
-    opts.model,
+    modelForThis,
   );
 
   const { status, approvalRequired } = decideStatusAndApproval(

@@ -20,6 +20,14 @@ export interface ApproveFindingOptions {
   findingId: string;
   approverId: string;
   approverRole: "reviewer" | "admin";
+  /**
+   * Default "approve". A single "reject" decision (from any role) flips
+   * the finding to status=false_positive and is final — subsequent
+   * approve/reject calls on the same finding are refused via the
+   * not_pending_review guard, because the finding is no longer
+   * pending_review.
+   */
+  decision?: "approve" | "reject";
   comment?: string;
 }
 
@@ -60,6 +68,8 @@ export async function approveFinding(
     );
   }
 
+  const decision = opts.decision ?? "approve";
+
   // Insert or no-op (unique constraint on finding_id + approver_id).
   // ON CONFLICT DO NOTHING returns no row, so we fetch the canonical
   // record afterward.
@@ -69,7 +79,7 @@ export async function approveFinding(
       findingId: opts.findingId,
       approverId: opts.approverId,
       approverRole: opts.approverRole,
-      decision: "approve",
+      decision,
       ...(opts.comment ? { comment: opts.comment } : {}),
     })
     .onConflictDoNothing({
@@ -93,6 +103,34 @@ export async function approveFinding(
     );
   }
 
+  let updatedFinding = finding;
+  let statusChanged = false;
+
+  if (decision === "reject") {
+    // A single reject closes the finding as a false positive. This is
+    // intentionally stricter than the dual-approve threshold — rejecting
+    // a finding is a strong claim and should not require coordination.
+    const [updated] = await db
+      .update(findings)
+      .set({
+        status: "false_positive",
+        approvedBy: opts.approverId,
+        approvedAt: new Date(),
+      })
+      .where(eq(findings.id, opts.findingId))
+      .returning();
+    if (updated) {
+      updatedFinding = updated;
+      statusChanged = updated.status !== finding.status;
+    }
+    return {
+      finding: updatedFinding,
+      approval,
+      approvalCount: 0,
+      statusChanged,
+    };
+  }
+
   const allApprovals = await db
     .select()
     .from(approvals)
@@ -106,8 +144,6 @@ export async function approveFinding(
   const approvalCount = distinctApprovers.size;
 
   const threshold = requiredApprovalCount(finding.severity);
-  let updatedFinding = finding;
-  let statusChanged = false;
 
   if (approvalCount >= threshold) {
     const [updated] = await db

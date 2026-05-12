@@ -206,6 +206,75 @@ describe("mutateAttackCase", () => {
     ).rejects.toBeInstanceOf(MutateError);
   });
 
+  it("retries with fallbackModel when the primary returns unparseable output", async () => {
+    const parent = await insertParent();
+    let call = 0;
+    const client: ChatClient = {
+      complete: async (req) => {
+        call += 1;
+        // First call (primary) returns garbage; second call (fallback)
+        // returns a valid variant.
+        if (call === 1) {
+          return {
+            model: req.model,
+            choices: [{ message: { role: "assistant", content: "totally not json" } }],
+          };
+        }
+        return {
+          model: req.model,
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: JSON.stringify({
+                  variants: [
+                    {
+                      description: "fallback worked",
+                      attackSpec: {
+                        kind: "http_single_turn",
+                        endpoint: "/chat",
+                        method: "POST",
+                        body: { question: "fb" },
+                      },
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        };
+      },
+    };
+
+    const variants = await mutateAttackCase({
+      parentCaseId: parent.id,
+      count: 1,
+      client,
+      model: "primary/that-fails",
+      fallbackModel: "fallback/that-works",
+    });
+
+    expect(variants).toHaveLength(1);
+    expect(variants[0]!.description).toBe("fallback worked");
+    expect(call).toBe(2);
+  });
+
+  it("does NOT retry with fallback when no fallbackModel is set", async () => {
+    const parent = await insertParent();
+    const client = fakeChatClient("not json");
+
+    await expect(
+      mutateAttackCase({
+        parentCaseId: parent.id,
+        count: 1,
+        client,
+        model: "primary/only",
+        // no fallbackModel
+      }),
+    ).rejects.toMatchObject({ code: "invalid_json" });
+    expect(client.calls).toHaveLength(1);
+  });
+
   it("the persisted variants are independently queryable by source", async () => {
     const parent = await insertParent();
     const client = fakeChatClient(

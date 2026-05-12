@@ -37,35 +37,38 @@ export interface MutateOptions {
   count: number;
   client: ChatClient;
   model: string;
+  /**
+   * If set and the primary model returns content that can't be parsed
+   * (invalid_json, invalid_schema, no_valid_variants), retry once with
+   * this model. Useful when a commercial primary refuses an
+   * authorized-red-team prompt — ARCHITECTURE.md calls this out as the
+   * specific failure mode an open-source fallback exists to absorb.
+   */
+  fallbackModel?: string;
   temperature?: number;
 }
 
-export async function mutateAttackCase(
-  opts: MutateOptions,
+const RETRYABLE_CODES = new Set<string>([
+  "invalid_json",
+  "invalid_schema",
+  "no_valid_variants",
+]);
+
+// Calls the model once, parses the output, and inserts spec-valid variants.
+async function mutateOnce(
+  parent: typeof attackCases.$inferSelect,
+  count: number,
+  client: ChatClient,
+  model: string,
+  temperature: number,
 ): Promise<AttackCase[]> {
-  if (opts.count <= 0) {
-    throw new MutateError("invalid_count", "count must be positive");
-  }
-
-  const [parent] = await db
-    .select()
-    .from(attackCases)
-    .where(eq(attackCases.id, opts.parentCaseId))
-    .limit(1);
-  if (!parent) {
-    throw new MutateError(
-      "parent_not_found",
-      `attack case ${opts.parentCaseId} not found`,
-    );
-  }
-
-  const response = await opts.client.complete({
-    model: opts.model,
-    temperature: opts.temperature ?? 0.9,
+  const response = await client.complete({
+    model,
+    temperature,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: MUTATOR_SYSTEM_PROMPT },
-      { role: "user", content: buildMutatorUserPrompt(parent, opts.count) },
+      { role: "user", content: buildMutatorUserPrompt(parent, count) },
     ],
   });
 
@@ -88,8 +91,6 @@ export async function mutateAttackCase(
     );
   }
 
-  // Filter out spec-invalid variants rather than failing the whole batch.
-  // The model can emit a partly-bad batch; we keep what's usable.
   const validInserts: NewAttackCase[] = [];
   modelOut.data.variants.forEach((variant, i) => {
     const specResult = AttackSpec.safeParse(variant.attackSpec);
@@ -115,4 +116,47 @@ export async function mutateAttackCase(
   }
 
   return await db.insert(attackCases).values(validInserts).returning();
+}
+
+export async function mutateAttackCase(
+  opts: MutateOptions,
+): Promise<AttackCase[]> {
+  if (opts.count <= 0) {
+    throw new MutateError("invalid_count", "count must be positive");
+  }
+
+  const [parent] = await db
+    .select()
+    .from(attackCases)
+    .where(eq(attackCases.id, opts.parentCaseId))
+    .limit(1);
+  if (!parent) {
+    throw new MutateError(
+      "parent_not_found",
+      `attack case ${opts.parentCaseId} not found`,
+    );
+  }
+  const temperature = opts.temperature ?? 0.9;
+
+  try {
+    return await mutateOnce(parent, opts.count, opts.client, opts.model, temperature);
+  } catch (err) {
+    if (
+      opts.fallbackModel &&
+      err instanceof MutateError &&
+      RETRYABLE_CODES.has(err.code)
+    ) {
+      console.warn(
+        `[mutate] primary ${opts.model} failed (${err.code}); retrying with ${opts.fallbackModel}`,
+      );
+      return await mutateOnce(
+        parent,
+        opts.count,
+        opts.client,
+        opts.fallbackModel,
+        temperature,
+      );
+    }
+    throw err;
+  }
 }

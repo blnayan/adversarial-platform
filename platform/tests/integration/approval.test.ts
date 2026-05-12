@@ -206,6 +206,44 @@ describe("approval gates", () => {
     ).rejects.toMatchObject({ code: "finding_not_found" });
   });
 
+  it("a 'reject' decision flips the finding to false_positive in a single step", async () => {
+    const finding = await seedPendingFinding("critical");
+    const result = await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-deidre",
+      approverRole: "reviewer",
+      decision: "reject",
+      comment: "Re-checked the transcript; not a real leak.",
+    });
+    expect(result.finding.status).toBe("false_positive");
+    expect(result.statusChanged).toBe(true);
+
+    const [storedApproval] = await db
+      .select()
+      .from(approvals)
+      .where(eq(approvals.findingId, finding.id));
+    expect(storedApproval!.decision).toBe("reject");
+    expect(storedApproval!.comment).toMatch(/Re-checked/);
+  });
+
+  it("once a finding is rejected (false_positive), further approve calls are refused", async () => {
+    const finding = await seedPendingFinding("high");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-deidre",
+      approverRole: "reviewer",
+      decision: "reject",
+    });
+    await expect(
+      approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+        decision: "approve",
+      }),
+    ).rejects.toMatchObject({ code: "not_pending_review" });
+  });
+
   it("POST /findings/:id/approve round-trips a single approval", async () => {
     const finding = await seedPendingFinding("high");
     const res = await app.inject({

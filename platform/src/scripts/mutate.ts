@@ -55,10 +55,12 @@ async function main(): Promise<void> {
   }
 
   const model = args["model"] ?? config.RED_TEAM_MUTATOR_MODEL;
+  const fallbackModel =
+    args["fallback-model"] ?? config.RED_TEAM_MUTATOR_FALLBACK_MODEL;
   const client = createOpenRouterClient(config.OPENROUTER_API_KEY);
 
   console.log(
-    `[mutate] case=${caseId} count=${count} model=${model}`,
+    `[mutate] case=${caseId} count=${count} model=${model}${fallbackModel ? ` fallback=${fallbackModel}` : ""}`,
   );
 
   try {
@@ -67,6 +69,7 @@ async function main(): Promise<void> {
       count,
       client,
       model,
+      ...(fallbackModel ? { fallbackModel } : {}),
     });
     console.log(`[mutate] inserted ${variants.length} variants:`);
     for (const v of variants) {
