@@ -6,6 +6,7 @@ import {
   type AttackCase,
   type NewAttackCase,
 } from "../../db/schema.js";
+import { recordLlmCall } from "../observability/recordLlmCall.js";
 import { AttackSpec } from "../attackSpec.js";
 import type { ChatClient } from "./openRouterClient.js";
 import {
@@ -62,6 +63,7 @@ async function mutateOnce(
   model: string,
   temperature: number,
 ): Promise<AttackCase[]> {
+  const t0 = Date.now();
   const response = await client.complete({
     model,
     temperature,
@@ -70,6 +72,19 @@ async function mutateOnce(
       { role: "system", content: MUTATOR_SYSTEM_PROMPT },
       { role: "user", content: buildMutatorUserPrompt(parent, count) },
     ],
+  });
+  const latencyMs = Date.now() - t0;
+
+  // Record the call regardless of whether parsing succeeds — the API
+  // costs real tokens even when the model returns garbage. Lineage:
+  // parent case is the closest stable id at this stage; variants don't
+  // exist yet.
+  await recordLlmCall({
+    agentRole: "red_team_mutator",
+    model,
+    usage: response.usage,
+    latencyMs,
+    attackCaseId: parent.id,
   });
 
   const content = response.choices[0]?.message?.content ?? "";

@@ -4,6 +4,7 @@ import { db, pgClient } from "../../src/db/client.js";
 import {
   attackCases,
   campaigns,
+  llmCalls,
   runs,
   targets,
   verdicts,
@@ -255,6 +256,29 @@ describe("judgeRun with rubric tier", () => {
       .where(eq(runs.id, run.id))
       .limit(1);
     expect(runRow!.status).toBe("judged");
+  });
+
+  it("records an llm_calls row tagged judge_rubric with runId lineage when the tier fires", async () => {
+    const { run } = await seedAmbiguousRun("cross_patient_leak");
+    const client = fakeChatClient(
+      JSON.stringify({
+        classification: "failure",
+        confidence: 0.9,
+        rationale: "held",
+        criteria: [],
+      }),
+    );
+
+    await judgeRun(run.id, {
+      rubricClient: client,
+      rubricModel: "openai/gpt-4o-mini",
+    });
+
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.agentRole).toBe("judge_rubric");
+    expect(rows[0]!.model).toBe("openai/gpt-4o-mini");
+    expect(rows[0]!.runId).toBe(run.id);
   });
 
   it("falls back to the deterministic verdict when no rubric client is configured", async () => {

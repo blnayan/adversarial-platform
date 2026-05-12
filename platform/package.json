@@ -20,6 +20,7 @@
     "campaign:run": "tsx src/scripts/campaignRun.ts",
     "worker": "tsx src/scripts/worker.ts",
     "mutate": "tsx src/scripts/mutate.ts",
+    "costs:report": "tsx src/scripts/costsReport.ts",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",

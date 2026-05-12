@@ -115,6 +115,7 @@ export async function judgeRun(
           responseText,
           client,
           model,
+          runId: run.id,
         });
         const [rubricRow] = await db
           .insert(verdicts)

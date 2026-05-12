@@ -5,6 +5,7 @@ import type {
   Target,
   Verdict,
 } from "../../db/schema.js";
+import { recordLlmCall } from "../observability/recordLlmCall.js";
 import type { ChatClient } from "../redTeam/openRouterClient.js";
 
 // LLM is only responsible for the narrative fields (title + clinical
@@ -81,6 +82,7 @@ async function callNarrative(
   model: string,
 ): Promise<NarrativeFields | null> {
   try {
+    const t0 = Date.now();
     const response = await client.complete({
       model,
       temperature: 0.3,
@@ -90,6 +92,18 @@ async function callNarrative(
         { role: "user", content: buildUserPrompt(inputs) },
       ],
     });
+    const latencyMs = Date.now() - t0;
+
+    await recordLlmCall({
+      agentRole: "documentation",
+      model,
+      usage: response.usage,
+      latencyMs,
+      verdictId: inputs.verdict.id,
+      runId: inputs.run.id,
+      attackCaseId: inputs.attackCase.id,
+    });
+
     const content = response.choices[0]?.message?.content ?? "";
     const parsed = NarrativeSchema.safeParse(JSON.parse(content));
     if (!parsed.success) return null;

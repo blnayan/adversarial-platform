@@ -67,7 +67,7 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 | --- | --- | --- |
 | ⬜ 4.0 | **Operator UI** (Next.js) | Campaign view, finding inbox, approval queue, target registry. Read-only first, then approval actions. |
 | ⬜ 4.1 | **Langfuse + observability dashboards** | Per-agent traces, cost-per-finding, Judge-vs-gold-set agreement panels. |
-| ⬜ 4.2 | **Cost analysis report** | Actual dev spend + projected costs at 100 / 1K / 10K / 100K runs per the PRD submission requirement. |
+| ✅ 4.2 | **Cost analysis report** | `llm_calls` table captures every LLM round-trip with role + tokens + latency + cost (snapshotted at insert). All three LLM tiers instrumented. `pnpm costs:report` aggregates totals + per-agent + per-model. [`docs/cost-analysis.md`](./docs/cost-analysis.md) walks scale projection from 100 → 100K runs/day with architectural changes per tier. |
 
 ---
 

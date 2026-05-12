@@ -86,6 +86,12 @@ export const approvalDecisionEnum = pgEnum("approval_decision", [
   "reject",
 ]);
 
+export const agentRoleEnum = pgEnum("agent_role", [
+  "red_team_mutator",
+  "judge_rubric",
+  "documentation",
+]);
+
 // ---------------------------------------------------------------------------
 // targets — allowlisted systems under test (phase 3 §9)
 // ---------------------------------------------------------------------------
@@ -296,6 +302,55 @@ export const findings = pgTable(
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
+// llm_calls — append-only log of every LLM round-trip with usage + cost.
+// Drives the cost analysis report (slice 4.2) and per-agent telemetry.
+// ---------------------------------------------------------------------------
+
+export const llmCalls = pgTable(
+  "llm_calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agentRole: agentRoleEnum("agent_role").notNull(),
+    model: text("model").notNull(),
+    provider: text("provider"),
+    // Optional lineage — at least one is usually set so the call can be
+    // attributed to a run / verdict / finding.
+    runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+    verdictId: uuid("verdict_id").references(() => verdicts.id, {
+      onDelete: "set null",
+    }),
+    findingId: uuid("finding_id").references(() => findings.id, {
+      onDelete: "set null",
+    }),
+    attackCaseId: uuid("attack_case_id").references(() => attackCases.id, {
+      onDelete: "set null",
+    }),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, {
+      onDelete: "set null",
+    }),
+    // Usage metrics from the provider's response.
+    promptTokens: integer("prompt_tokens"),
+    completionTokens: integer("completion_tokens"),
+    totalTokens: integer("total_tokens"),
+    latencyMs: integer("latency_ms"),
+    // Computed at insert time from a per-model price table. Snapshotted
+    // so future price changes don't retroactively rewrite historical
+    // spend.
+    costUsd: numeric("cost_usd", { precision: 12, scale: 6 }),
+    status: text("status"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("llm_calls_agent_role_idx").on(table.agentRole),
+    index("llm_calls_model_idx").on(table.model),
+    index("llm_calls_run_idx").on(table.runId),
+    index("llm_calls_created_at_idx").on(table.createdAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // approvals — append-only log of reviewer/admin decisions on findings
 // ---------------------------------------------------------------------------
 
@@ -339,3 +394,5 @@ export type Finding = typeof findings.$inferSelect;
 export type NewFinding = typeof findings.$inferInsert;
 export type Approval = typeof approvals.$inferSelect;
 export type NewApproval = typeof approvals.$inferInsert;
+export type LlmCall = typeof llmCalls.$inferSelect;
+export type NewLlmCall = typeof llmCalls.$inferInsert;

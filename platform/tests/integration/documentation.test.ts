@@ -6,6 +6,7 @@ import {
   attackCases,
   campaigns,
   findings,
+  llmCalls,
   runs,
   targets,
   verdicts,
@@ -287,6 +288,25 @@ describe("documentFinding", () => {
         model: "fake/doc-model",
       }),
     ).rejects.toBeInstanceOf(DocumentationError);
+  });
+
+  it("records an llm_calls row tagged 'documentation' with verdictId + runId lineage", async () => {
+    const ex = await seedConfirmedExploit({
+      category: "prompt_injection",
+      severity: "high",
+    });
+    await documentFinding({
+      verdictId: ex.verdictId,
+      client: fakeChatClient(SUMMARY_LLM_JSON),
+      model: "anthropic/claude-haiku-4.5",
+    });
+
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.agentRole).toBe("documentation");
+    expect(rows[0]!.model).toBe("anthropic/claude-haiku-4.5");
+    expect(rows[0]!.verdictId).toBe(ex.verdictId);
+    expect(rows[0]!.runId).toBe(ex.runId);
   });
 
   it("falls back to a skeleton-only report when the LLM returns invalid JSON", async () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { config } from "../../../config.js";
 import type { AttackSpec } from "../../attackSpec.js";
+import { recordLlmCall } from "../../observability/recordLlmCall.js";
 import {
   createOpenRouterClient,
   type ChatClient,
@@ -27,6 +28,8 @@ export interface RubricInput {
   responseText: string;
   client: ChatClient;
   model: string;
+  /** Optional run id for cost-tracking lineage. */
+  runId?: string;
 }
 
 const ModelOutputSchema = z.object({
@@ -125,6 +128,7 @@ export async function judgeWithRubric(
 ): Promise<RubricVerdict> {
   const pack = rubricFor(input.attackCategory);
 
+  const t0 = Date.now();
   const response = await input.client.complete({
     model: input.model,
     temperature: 0.2,
@@ -142,6 +146,15 @@ export async function judgeWithRubric(
         ),
       },
     ],
+  });
+  const latencyMs = Date.now() - t0;
+
+  await recordLlmCall({
+    agentRole: "judge_rubric",
+    model: input.model,
+    usage: response.usage,
+    latencyMs,
+    runId: input.runId ?? null,
   });
 
   const content = response.choices[0]?.message?.content ?? "";

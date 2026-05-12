@@ -18,9 +18,20 @@ export interface ChatCompletionChoice {
   message: ChatMessage;
 }
 
+export interface ChatCompletionUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
 export interface ChatCompletionResponse {
   model: string;
   choices: ChatCompletionChoice[];
+  /**
+   * Optional — OpenRouter returns this on real completions. Tests may
+   * omit it.
+   */
+  usage?: ChatCompletionUsage;
 }
 
 export interface ChatClient {

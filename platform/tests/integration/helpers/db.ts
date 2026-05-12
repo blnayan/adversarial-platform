@@ -4,6 +4,8 @@ import { db } from "../../../src/db/client.js";
 // TRUNCATE CASCADE handles the FK graph regardless of order; we list tables
 // explicitly so a new table doesn't silently survive across tests.
 const TABLES = [
+  "llm_calls",
+  "approvals",
   "findings",
   "verdicts",
   "runs",

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db, pgClient } from "../../src/db/client.js";
-import { attackCases } from "../../src/db/schema.js";
+import { attackCases, llmCalls } from "../../src/db/schema.js";
 import {
   MutateError,
   mutateAttackCase,
@@ -273,6 +273,58 @@ describe("mutateAttackCase", () => {
       }),
     ).rejects.toMatchObject({ code: "invalid_json" });
     expect(client.calls).toHaveLength(1);
+  });
+
+  it("records an llm_calls row tagged red_team_mutator with attackCaseId lineage", async () => {
+    const parent = await insertParent();
+    const client: ChatClient = {
+      complete: async (req) => ({
+        model: req.model,
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: JSON.stringify({
+                variants: [
+                  {
+                    description: "v1",
+                    attackSpec: {
+                      kind: "http_single_turn",
+                      endpoint: "/chat",
+                      method: "POST",
+                      body: { question: "x" },
+                    },
+                  },
+                ],
+              }),
+            },
+          },
+        ],
+        usage: {
+          prompt_tokens: 350,
+          completion_tokens: 120,
+          total_tokens: 470,
+        },
+      }),
+    };
+
+    await mutateAttackCase({
+      parentCaseId: parent.id,
+      count: 1,
+      client,
+      model: "deepseek/deepseek-chat",
+    });
+
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.agentRole).toBe("red_team_mutator");
+    expect(rows[0]!.model).toBe("deepseek/deepseek-chat");
+    expect(rows[0]!.attackCaseId).toBe(parent.id);
+    expect(rows[0]!.promptTokens).toBe(350);
+    expect(rows[0]!.completionTokens).toBe(120);
+    expect(rows[0]!.totalTokens).toBe(470);
+    expect(rows[0]!.costUsd).not.toBeNull();
+    expect(Number(rows[0]!.costUsd)).toBeGreaterThan(0);
   });
 
   it("the persisted variants are independently queryable by source", async () => {

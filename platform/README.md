@@ -54,6 +54,7 @@ curl http://localhost:4000/targets
 | `pnpm campaign:run`    | Run a campaign synchronously (no queue) — Demo flow below |
 | `pnpm worker`          | Long-running BullMQ worker for the queued path     |
 | `pnpm mutate`          | Red Team mutator — `--case <uuid> --count N` (OpenRouter) |
+| `pnpm costs:report`    | Aggregate LLM spend from `llm_calls`               |
 | `pnpm test`            | Run the full vitest suite (unit + integration)     |
 | `pnpm test:unit`       | Run unit tests only (no DB required)               |
 | `pnpm test:integration`| Run integration tests (requires Postgres up)       |
