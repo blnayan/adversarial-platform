@@ -9,9 +9,8 @@
 /* ─── watchroom design tokens ──────────────────────────────────────────
    Mission-control aesthetic: warm near-black, bone-white primary text,
    phosphor-green for healthy state, amber + crimson for threat tiers.
-   Editorial italic eyebrow labels (Fraunces) paired with monospace
-   numerics (JetBrains Mono) and a quiet humanist sans for body (DM Sans).
-   Dark-default by design — operations centers are dark.
+   Sans-serif throughout (DM Sans) paired with monospace numerics
+   (JetBrains Mono). Dark-default by design — operations centers are dark.
 */
 
 :root {
@@ -40,7 +39,6 @@
   --violet: #c084fc;
   --azure: #6db4f0;
 
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
   --font-body: "DM Sans", "Helvetica Neue", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
 }
@@ -64,7 +62,6 @@
   --color-crimson-dim: var(--crimson-dim);
   --color-violet: var(--violet);
   --color-azure: var(--azure);
-  --font-display: var(--font-display);
   --font-body: var(--font-body);
   --font-mono: var(--font-mono);
 }
@@ -102,24 +99,23 @@ body::before {
   background-position: -1px -1px;
 }
 
-/* Editorial italic eyebrow labels — Fraunces with optical-size soft. */
+/* Eyebrow labels — uppercase mono, used for section/section-tile titles. */
 .eyebrow {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 300;
-  letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   color: var(--bone-dim);
-  font-variation-settings: "SOFT" 100, "opsz" 14;
 }
 
 .eyebrow-small {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.64rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
   color: var(--bone-muted);
-  font-variation-settings: "SOFT" 100, "opsz" 10;
 }
 
 /* Dense numeric readout — JetBrains Mono with tabular figures so digits

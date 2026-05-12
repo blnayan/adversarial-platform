@@ -62,10 +62,7 @@ export function AttackDetailBody({ id }: { id: string }) {
                 </span>
               )}
             </div>
-            <h1
-              className="text-2xl"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
+            <h1 className="text-2xl font-semibold text-[var(--bone)]">
               {c.name}
             </h1>
             <p className="text-sm text-[var(--bone-dim)]">{c.description}</p>
@@ -94,10 +91,7 @@ export function AttackDetailBody({ id }: { id: string }) {
             className="scanline-host rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)]"
           >
             <header className="flex items-baseline justify-between border-b border-[var(--hairline)] px-5 py-3">
-              <h2
-                className="text-lg"
-                style={{ fontFamily: "var(--font-display)" }}
-              >
+              <h2 className="text-lg font-semibold text-[var(--bone)]">
                 Recent runs
               </h2>
               <span className="mono-data text-sm text-[var(--bone-dim)]">

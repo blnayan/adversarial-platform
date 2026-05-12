@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { listFindings, listTargets } from "@/lib/api";
 import type { Finding, FindingStatus, Severity, TargetRow } from "@/lib/types";
 
@@ -177,29 +178,14 @@ export default function FindingsListPage() {
 
 function Header({ total, loading }: { total: number; loading: boolean }) {
   return (
-    <section className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-      <h1 className="flex items-baseline gap-3">
-        <span
-          className="text-[2rem] leading-none italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
-        >
-          Findings
+    <PageHeader title="Findings" eyebrow="confirmed exploits">
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">{loading ? "loading…" : "total"}</span>
+        <span className="mono-data text-2xl text-[var(--bone)]">
+          {String(total).padStart(2, "0")}
         </span>
-        <span className="eyebrow-small">‹ confirmed exploits ›</span>
-      </h1>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">{loading ? "loading…" : "total"}</dt>
-          <dd className="mono-data text-2xl text-[var(--bone)]">
-            {String(total).padStart(2, "0")}
-          </dd>
-        </div>
-      </dl>
-    </section>
+      </div>
+    </PageHeader>
   );
 }
 
@@ -414,10 +400,7 @@ function FindingRow({ row, targetName }: { row: Finding; targetName: string }) {
         className="grid grid-cols-1 gap-3 px-5 py-4 transition-colors hover:bg-[var(--bg-inset)] md:grid-cols-12 md:items-center md:gap-4"
       >
         <div className="flex flex-col gap-1 md:col-span-4">
-          <span
-            className="text-base text-[var(--bone)]"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
+          <span className="text-base font-medium text-[var(--bone)]">
             {row.title}
           </span>
           <span className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">

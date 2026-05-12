@@ -5,6 +5,7 @@ import Link from "next/link";
 import { use } from "react";
 import { CampaignControls } from "@/components/CampaignControls";
 import { CampaignStatusPill } from "@/components/CampaignStatusPill";
+import { PageHeader } from "@/components/PageHeader";
 import { getCampaign } from "@/lib/api";
 import type {
   CampaignDetail,
@@ -72,35 +73,18 @@ function CampaignDetailBody({ detail }: { detail: CampaignDetail }) {
 
 function CampaignHeader({ detail }: { detail: CampaignDetail }) {
   return (
-    <section className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-      <div className="flex flex-col gap-2">
-        <h1
-          className="text-[2rem] leading-tight italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
+    <PageHeader title={detail.name} eyebrow={detail.targetName}>
+      <CampaignStatusPill status={detail.status} />
+      {detail.categories.map((c) => (
+        <span
+          key={c}
+          className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]"
         >
-          {detail.name}
-        </h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <CampaignStatusPill status={detail.status} />
-          <span className="mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
-            · {detail.targetName}
-          </span>
-          {detail.categories.map((c) => (
-            <span
-              key={c}
-              className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]"
-            >
-              #{c}
-            </span>
-          ))}
-        </div>
-      </div>
+          #{c}
+        </span>
+      ))}
       <CampaignControls campaignId={detail.id} status={detail.status} />
-    </section>
+    </PageHeader>
   );
 }
 
@@ -167,7 +151,7 @@ function TargetTile({ detail }: { detail: CampaignDetail }) {
   return (
     <div className="bracket-frame tile rounded-sm p-5">
       <span className="eyebrow text-[0.82rem]">‹ target ›</span>
-      <p className="mt-3 text-base text-[var(--bone)]" style={{ fontFamily: "var(--font-display)" }}>
+      <p className="mt-3 text-base font-medium text-[var(--bone)]">
         {detail.targetName}
       </p>
       <p className="mono mt-2 text-[0.7rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">

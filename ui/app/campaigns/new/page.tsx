@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import {
   ApiError,
   createCampaign,
@@ -177,21 +178,7 @@ export default function CampaignNewPage() {
         </Link>
       </div>
 
-      <header className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-        <h1 className="flex items-baseline gap-3">
-          <span
-            className="text-[2rem] leading-none italic"
-            style={{
-              fontFamily: "var(--font-display)",
-              fontVariationSettings: '"SOFT" 100, "opsz" 96',
-              fontWeight: 300,
-            }}
-          >
-            New campaign
-          </span>
-          <span className="eyebrow-small">‹ configure sweep ›</span>
-        </h1>
-      </header>
+      <PageHeader title="New campaign" eyebrow="configure sweep" />
 
       {targetsError && (
         <p
@@ -401,10 +388,7 @@ function TargetCard({
         className="sr-only"
       />
       <div className="flex items-baseline justify-between gap-3">
-        <span
-          className="text-base text-[var(--bone)]"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
+        <span className="text-base font-medium text-[var(--bone)]">
           {target.name}
         </span>
         <span

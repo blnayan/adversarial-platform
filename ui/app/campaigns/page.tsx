@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { CampaignControls } from "@/components/CampaignControls";
 import { CampaignStatusPill } from "@/components/CampaignStatusPill";
+import { PageHeader } from "@/components/PageHeader";
 import { listCampaigns } from "@/lib/api";
 import type { CampaignSummary, CampaignsList } from "@/lib/types";
 
@@ -47,41 +48,24 @@ export default function CampaignsPage() {
 
 function CampaignsHeader({ count }: { count: number }) {
   return (
-    <section className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-      <h1 className="flex items-baseline gap-3">
-        <span
-          className="text-[2rem] leading-none italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
-        >
-          Campaigns
+    <PageHeader title="Campaigns" eyebrow="adversarial sweeps">
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">total</span>
+        <span className="mono-data text-2xl text-[var(--bone)]">
+          {String(count).padStart(2, "0")}
         </span>
-        <span className="eyebrow-small">‹ adversarial sweeps ›</span>
-      </h1>
-      <div className="flex items-baseline gap-6">
-        <dl className="flex items-baseline gap-8">
-          <div className="flex flex-col items-end gap-1">
-            <dt className="eyebrow-small">total</dt>
-            <dd className="mono-data text-2xl text-[var(--bone)]">
-              {String(count).padStart(2, "0")}
-            </dd>
-          </div>
-        </dl>
-        <Link
-          href="/campaigns/new"
-          className="mono inline-flex items-center justify-center rounded-sm border px-3 py-1.5 text-[0.7rem] uppercase tracking-[0.18em] transition-colors"
-          style={{
-            borderColor: "var(--phosphor)",
-            color: "var(--phosphor)",
-          }}
-        >
-          + new campaign
-        </Link>
       </div>
-    </section>
+      <Link
+        href="/campaigns/new"
+        className="mono inline-flex items-center justify-center rounded-sm border px-3 py-1.5 text-[0.7rem] uppercase tracking-[0.18em] transition-colors"
+        style={{
+          borderColor: "var(--phosphor)",
+          color: "var(--phosphor)",
+        }}
+      >
+        + new campaign
+      </Link>
+    </PageHeader>
   );
 }
 
@@ -141,7 +125,7 @@ function CampaignRow({ row }: { row: CampaignSummary }) {
         className="grid grid-cols-1 gap-3 px-5 py-4 transition-colors hover:bg-[var(--bg-inset)] md:grid-cols-12 md:items-baseline md:gap-4"
       >
         <div className="flex flex-col gap-1 md:col-span-4">
-          <span className="text-base text-[var(--bone)]" style={{ fontFamily: "var(--font-display)" }}>
+          <span className="text-base font-medium text-[var(--bone)]">
             {row.name}
           </span>
           <div className="flex flex-wrap items-center gap-2">

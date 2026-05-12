@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { getOverview } from "@/lib/api";
 import type { Overview, RecentVerdict, Severity, VerdictClass } from "@/lib/types";
 
@@ -51,37 +52,18 @@ function StatusStrip({ asOf }: { asOf: string | null }) {
   }, []);
 
   return (
-    <section className="chrome flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline)] pb-6">
-      <div className="flex items-baseline gap-6">
-        <h1 className="flex items-baseline gap-3">
-          <span
-            className="text-[2.6rem] leading-none italic"
-            style={{
-              fontFamily: "var(--font-display)",
-              fontVariationSettings: '"SOFT" 100, "opsz" 96',
-              fontWeight: 300,
-            }}
-          >
-            Watchroom
-          </span>
-          <span className="mono text-[0.72rem] uppercase tracking-[0.22em] text-[var(--bone-muted)]">
-            mission control
-          </span>
-        </h1>
+    <PageHeader title="Watchroom" eyebrow="mission control">
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">UTC</span>
+        <span className="mono-data text-base text-[var(--bone)]">{now}</span>
       </div>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">UTC</dt>
-          <dd className="mono-data text-base text-[var(--bone)]">{now}</dd>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">as of</dt>
-          <dd className="mono-data text-base text-[var(--bone-dim)]">
-            {asOf ? formatUtc(new Date(asOf)) : "—"}
-          </dd>
-        </div>
-      </dl>
-    </section>
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">as of</span>
+        <span className="mono-data text-base text-[var(--bone-dim)]">
+          {asOf ? formatUtc(new Date(asOf)) : "—"}
+        </span>
+      </div>
+    </PageHeader>
   );
 }
 

@@ -1,16 +1,9 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { DM_Sans, Fraunces, JetBrains_Mono } from "next/font/google";
+import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import { DemoBanner } from "@/components/Banner";
 import { QueryProvider } from "@/components/QueryProvider";
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-display",
-  axes: ["SOFT", "opsz"],
-});
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -38,7 +31,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${fraunces.variable} ${dmSans.variable} ${jetbrains.variable}`}
+      className={`dark ${dmSans.variable} ${jetbrains.variable}`}
     >
       <body className="min-h-screen bg-[var(--bg-base)] text-[var(--bone)]">
         <QueryProvider>

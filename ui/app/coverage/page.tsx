@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { getCoverage } from "@/lib/api";
 import type { Coverage, CoverageCell } from "@/lib/types";
 
@@ -71,33 +72,16 @@ function Header({
   loading: boolean;
 }) {
   return (
-    <section className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-      <h1 className="flex items-baseline gap-3">
-        <span
-          className="text-[2rem] leading-none italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
-        >
-          Coverage
-        </span>
+    <PageHeader title="Coverage" eyebrow="threat category × target heatmap">
+      <div className="flex items-baseline gap-2">
         <span className="eyebrow-small">
-          ‹ threat category × target heatmap ›
+          {loading ? "loading…" : "generated"}
         </span>
-      </h1>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">
-            {loading ? "loading…" : "generated"}
-          </dt>
-          <dd className="mono-data text-sm text-[var(--bone-dim)]">
-            {generatedAt ? formatUtc(new Date(generatedAt)) : "—"}
-          </dd>
-        </div>
-      </dl>
-    </section>
+        <span className="mono-data text-sm text-[var(--bone-dim)]">
+          {generatedAt ? formatUtc(new Date(generatedAt)) : "—"}
+        </span>
+      </div>
+    </PageHeader>
   );
 }
 
@@ -158,10 +142,7 @@ function Matrix({ coverage }: { coverage: Coverage }) {
                 scope="col"
                 className="px-3 py-3 text-left align-bottom"
               >
-                <span
-                  className="block text-sm text-[var(--bone)]"
-                  style={{ fontFamily: "var(--font-display)" }}
-                >
+                <span className="block text-sm font-medium text-[var(--bone)]">
                   {t.name}
                 </span>
                 <span className="mono text-[0.62rem] uppercase tracking-[0.16em] text-[var(--bone-muted)]">

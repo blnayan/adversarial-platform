@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import {
   ApiError,
   listTargets,
@@ -77,26 +78,11 @@ export default function TargetsPage() {
 
 function Header({ count, loading }: { count: number; loading: boolean }) {
   return (
-    <section className="chrome flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-6">
-      <h1 className="flex items-baseline gap-3">
-        <span
-          className="text-[2.6rem] leading-none italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
-        >
-          Targets
-        </span>
-        <span className="mono text-[0.72rem] uppercase tracking-[0.22em] text-[var(--bone-muted)]">
-          ‹ allowlisted systems under test ›
-        </span>
-      </h1>
+    <PageHeader title="Targets" eyebrow="allowlisted systems under test">
       <p className="mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
         {loading ? "loading…" : `${count} registered`}
       </p>
-    </section>
+    </PageHeader>
   );
 }
 
@@ -129,10 +115,7 @@ function TargetCard({
     >
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] pb-3">
         <div className="flex flex-wrap items-baseline gap-3">
-          <span
-            className="text-[1.4rem] leading-none text-[var(--bone)]"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
+          <span className="text-[1.4rem] font-semibold leading-none text-[var(--bone)]">
             {target.name}
           </span>
           <code className="mono text-[0.78rem] text-[var(--bone-dim)]">
@@ -404,17 +387,10 @@ function EditDialog({
       >
         <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] pb-4">
           <h2 className="flex items-baseline gap-3">
-            <span
-              className="text-[1.6rem] leading-none italic"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontVariationSettings: '"SOFT" 100, "opsz" 96',
-                fontWeight: 300,
-              }}
-            >
+            <span className="text-[1.6rem] font-semibold leading-none text-[var(--bone)]">
               Edit target
             </span>
-            <span className="eyebrow-small">‹ metadata · env-safe ›</span>
+            <span className="eyebrow-small">metadata · env-safe</span>
           </h2>
           <button
             type="button"

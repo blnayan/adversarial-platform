@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { getCostSummary, getOverview } from "@/lib/api";
 import type {
   CostBreakdown,
@@ -95,37 +96,20 @@ function Header({
   }, []);
 
   return (
-    <section className="chrome flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline)] pb-6">
-      <h1 className="flex items-baseline gap-3">
-        <span
-          className="text-[2.6rem] leading-none italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
-        >
-          Burn rate
+    <PageHeader title="Burn rate" eyebrow="cost · today + week">
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">UTC</span>
+        <span className="mono-data text-base text-[var(--bone)]">{now}</span>
+      </div>
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">
+          {loading ? "loading…" : "window since"}
         </span>
-        <span className="mono text-[0.72rem] uppercase tracking-[0.22em] text-[var(--bone-muted)]">
-          ‹ cost · today + week ›
+        <span className="mono-data text-sm text-[var(--bone-dim)]">
+          {window ? formatUtc(new Date(window.since)) : "—"}
         </span>
-      </h1>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">UTC</dt>
-          <dd className="mono-data text-base text-[var(--bone)]">{now}</dd>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">
-            {loading ? "loading…" : "window since"}
-          </dt>
-          <dd className="mono-data text-sm text-[var(--bone-dim)]">
-            {window ? formatUtc(new Date(window.since)) : "—"}
-          </dd>
-        </div>
-      </dl>
-    </section>
+      </div>
+    </PageHeader>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PageHeader } from "@/components/PageHeader";
 import { ApiError, approveFinding, getFindingContext, listFindings } from "@/lib/api";
 import { useOperator } from "@/lib/operator";
 import type {
@@ -90,40 +91,25 @@ function ApprovalsHeader({
   asOf: string;
 }) {
   return (
-    <section className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-      <h1 className="flex items-baseline gap-3">
+    <PageHeader title="Approvals" eyebrow="human-in-the-loop queue">
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">pending</span>
         <span
-          className="text-[2rem] leading-none italic"
+          className="mono-data text-2xl"
           style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
+            color: pendingCount === 0 ? "var(--phosphor)" : "var(--amber)",
           }}
         >
-          Approvals
+          {String(pendingCount).padStart(2, "0")}
         </span>
-        <span className="eyebrow-small">‹ human-in-the-loop queue ›</span>
-      </h1>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">pending</dt>
-          <dd
-            className="mono-data text-2xl"
-            style={{
-              color: pendingCount === 0 ? "var(--phosphor)" : "var(--amber)",
-            }}
-          >
-            {String(pendingCount).padStart(2, "0")}
-          </dd>
-        </div>
-        <div className="hidden flex-col items-end gap-1 md:flex">
-          <dt className="eyebrow-small">shortcuts</dt>
-          <dd className="mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
-            j/k ↑↓ &nbsp;·&nbsp; a approve &nbsp;·&nbsp; r reject
-          </dd>
-        </div>
-      </dl>
-    </section>
+      </div>
+      <div className="hidden items-baseline gap-2 md:flex">
+        <span className="eyebrow-small">shortcuts</span>
+        <span className="mono text-[0.72rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
+          j/k ↑↓ &nbsp;·&nbsp; a approve &nbsp;·&nbsp; r reject
+        </span>
+      </div>
+    </PageHeader>
   );
 }
 
@@ -366,10 +352,7 @@ function ContextBody({
             · {target.name}
           </span>
         </div>
-        <h2
-          className="text-xl text-[var(--bone)]"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
+        <h2 className="text-xl font-semibold text-[var(--bone)]">
           {finding.title}
         </h2>
         <p className="text-sm text-[var(--bone-dim)]">{finding.summary}</p>

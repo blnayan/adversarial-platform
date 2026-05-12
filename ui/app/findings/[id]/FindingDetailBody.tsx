@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import { ApproveForm } from "@/components/ApproveForm";
+import { PageHeader } from "@/components/PageHeader";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
@@ -39,58 +40,47 @@ export function FindingDetailBody({ id }: { id: string }) {
       <div>
         <Link
           href="/findings"
-          className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="mono text-[0.7rem] uppercase tracking-[0.18em] text-[var(--bone-muted)] hover:text-[var(--bone)]"
         >
           ← back to findings
         </Link>
       </div>
 
       {isLoading && (
-        <p className="text-sm text-zinc-500">Loading finding…</p>
+        <p className="text-sm text-[var(--bone-muted)]">Loading finding…</p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
-          Couldn&apos;t load finding <code>{id}</code>.
+        <p role="alert" className="text-sm text-[var(--crimson)]">
+          Couldn&apos;t load finding <code className="mono">{id}</code>.
         </p>
       )}
 
       {finding && (
         <>
-          <header className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <SeverityBadge severity={finding.severity} />
-              <StatusBadge status={finding.status} />
-              <span className="text-xs text-zinc-500">
-                {finding.category}
+          <PageHeader title={finding.title} eyebrow={finding.category}>
+            <SeverityBadge severity={finding.severity} />
+            <StatusBadge status={finding.status} />
+            {finding.approvalRequired && (
+              <span className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--amber)]">
+                approval required
               </span>
-              {finding.approvalRequired && (
-                <span className="text-xs text-amber-700 dark:text-amber-300">
-                  approval required
-                </span>
-              )}
-              <div className="ml-auto">
-                <ReproduceControl
-                  findingId={id}
-                  hasOriginalTranscript={ctx.data?.run?.request != null}
-                  contextLoaded={ctx.isSuccess}
-                />
-              </div>
-            </div>
-            <h1 className="text-2xl font-semibold">{finding.title}</h1>
-            <div className="text-xs text-zinc-500">
-              Verdict {finding.verdictId} · Target {finding.targetId}
-            </div>
-          </header>
+            )}
+            <ReproduceControl
+              findingId={id}
+              hasOriginalTranscript={ctx.data?.run?.request != null}
+              contextLoaded={ctx.isSuccess}
+            />
+          </PageHeader>
 
           <section
-            className="prose prose-sm max-w-none rounded-lg border border-zinc-200 bg-white p-4 dark:prose-invert dark:border-zinc-800 dark:bg-zinc-900"
+            className="prose prose-sm prose-invert max-w-none rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)] p-4"
             data-testid="finding-report"
           >
             <ReactMarkdown>{finding.summary}</ReactMarkdown>
           </section>
 
           <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-medium">Decide</h2>
+            <h2 className="text-lg font-semibold text-[var(--bone)]">Decide</h2>
             <ApproveForm finding={finding} />
           </section>
         </>

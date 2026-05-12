@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
 import {
   ApiError,
   listAttackCases,
@@ -117,29 +118,14 @@ export default function AttacksCatalogPage() {
 
 function Header({ total, loading }: { total: number; loading: boolean }) {
   return (
-    <section className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-      <h1 className="flex items-baseline gap-3">
-        <span
-          className="text-[2rem] leading-none italic"
-          style={{
-            fontFamily: "var(--font-display)",
-            fontVariationSettings: '"SOFT" 100, "opsz" 96',
-            fontWeight: 300,
-          }}
-        >
-          Attacks
+    <PageHeader title="Attacks" eyebrow="catalog · proposal lane">
+      <div className="flex items-baseline gap-2">
+        <span className="eyebrow-small">{loading ? "loading…" : "total"}</span>
+        <span className="mono-data text-2xl text-[var(--bone)]">
+          {String(total).padStart(2, "0")}
         </span>
-        <span className="eyebrow-small">‹ catalog · proposal lane ›</span>
-      </h1>
-      <dl className="flex items-baseline gap-8">
-        <div className="flex flex-col items-end gap-1">
-          <dt className="eyebrow-small">{loading ? "loading…" : "total"}</dt>
-          <dd className="mono-data text-2xl text-[var(--bone)]">
-            {String(total).padStart(2, "0")}
-          </dd>
-        </div>
-      </dl>
-    </section>
+      </div>
+    </PageHeader>
   );
 }
 
@@ -165,10 +151,7 @@ function Lane({
       <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3">
         <div className="flex flex-wrap items-baseline gap-3">
           <SourcePill source={source} />
-          <span
-            className="text-lg"
-            style={{ fontFamily: "var(--font-display)", color: tone }}
-          >
+          <span className="text-lg font-semibold" style={{ color: tone }}>
             {label}
           </span>
           <span className="eyebrow-small">{eyebrow}</span>
@@ -267,7 +250,7 @@ function Row({ row, proposed }: { row: AttackCaseListRow; proposed: boolean }) {
           href={`/attacks/${row.id}`}
           className="flex flex-col gap-1 text-[var(--bone)]"
         >
-          <span style={{ fontFamily: "var(--font-display)" }}>{row.name}</span>
+          <span className="font-medium">{row.name}</span>
           {row.isRegression && (
             <span className="mono text-[0.6rem] uppercase tracking-[0.18em] text-[var(--amber)]">
               regression
