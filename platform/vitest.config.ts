@@ -12,6 +12,7 @@ export default defineConfig({
       },
     },
     globalSetup: ["./tests/setup/migrate.ts"],
+    setupFiles: ["./tests/setup/env.ts"],
     testTimeout: 15_000,
     hookTimeout: 30_000,
   },
