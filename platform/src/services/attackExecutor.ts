@@ -1,14 +1,16 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import {
   attackCases,
   campaigns,
   runs,
   targets,
+  verdicts,
   type Run,
 } from "../db/schema.js";
 import { AttackSpec, type AttackSpec as AttackSpecT } from "./attackSpec.js";
 import { judgeRun } from "./judge/index.js";
+import { eventBus } from "./observability/eventBus.js";
 import {
   redactSensitiveHeaders,
   resolveTargetCredentials,
@@ -167,6 +169,35 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
       .from(runs)
       .where(eq(runs.id, updated.id))
       .limit(1);
+
+    // Fire bus notifications for live UI invalidation. The verdict
+    // lookup is wrapped so a transient DB hiccup here can't fail the
+    // run; safeEmit itself never throws.
+    try {
+      const [latestVerdict] = await db
+        .select()
+        .from(verdicts)
+        .where(eq(verdicts.runId, updated.id))
+        .orderBy(desc(verdicts.judgedAt))
+        .limit(1);
+      if (latestVerdict) {
+        eventBus.safeEmit("verdict.rendered", {
+          runId: updated.id,
+          verdictId: latestVerdict.id,
+          classification: latestVerdict.classification,
+        });
+      }
+    } catch (err) {
+      console.warn(
+        `[executor] failed to emit verdict.rendered: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    eventBus.safeEmit("run.completed", {
+      runId: updated.id,
+      campaignId: params.campaignId,
+      status: (final ?? updated).status,
+    });
+
     return final ?? updated;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

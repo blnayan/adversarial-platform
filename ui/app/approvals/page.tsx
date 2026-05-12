@@ -15,7 +15,7 @@ export default function ApprovalsPage() {
   const queue = useQuery({
     queryKey: ["findings", { status: "pending_review" }],
     queryFn: () => listFindings({ status: "pending_review" }),
-    refetchInterval: 15_000,
+    // Push-refresh via useServerEvents on approval.decided (slice 5.2).
   });
 
   const pending = useMemo<Finding[]>(() => queue.data ?? [], [queue.data]);

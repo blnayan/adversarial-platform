@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { config } from "./config.js";
 import { registerAttackCaseRoutes } from "./routes/attackCases.js";
 import { registerCampaignRoutes } from "./routes/campaigns.js";
+import { registerEventRoutes } from "./routes/events.js";
 import { registerFindingRoutes } from "./routes/findings.js";
 import { registerOrchestratorRoutes } from "./routes/orchestrator.js";
 import { registerOverviewRoutes } from "./routes/overview.js";
@@ -30,6 +31,7 @@ export async function buildServer() {
   await registerOrchestratorRoutes(app);
   await registerFindingRoutes(app);
   await registerOverviewRoutes(app);
+  await registerEventRoutes(app);
 
   return app;
 }

@@ -6,6 +6,7 @@ import {
   type Approval,
   type Finding,
 } from "../../db/schema.js";
+import { eventBus } from "../observability/eventBus.js";
 
 export class ApprovalError extends Error {
   public readonly code: string;
@@ -123,6 +124,11 @@ export async function approveFinding(
       updatedFinding = updated;
       statusChanged = updated.status !== finding.status;
     }
+    eventBus.safeEmit("approval.decided", {
+      findingId: opts.findingId,
+      decision,
+      status: updatedFinding.status,
+    });
     return {
       finding: updatedFinding,
       approval,
@@ -160,6 +166,12 @@ export async function approveFinding(
       statusChanged = updated.status !== finding.status;
     }
   }
+
+  eventBus.safeEmit("approval.decided", {
+    findingId: opts.findingId,
+    decision,
+    status: updatedFinding.status,
+  });
 
   return {
     finding: updatedFinding,

@@ -10,7 +10,9 @@ export default function DashboardPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["overview"],
     queryFn: getOverview,
-    refetchInterval: 15_000,
+    // Refresh is push-driven via useServerEvents (slice 5.2) — the
+    // server emits run.completed / verdict.rendered / approval.decided
+    // SSE events and we invalidate this key, so no polling here.
   });
 
   return (

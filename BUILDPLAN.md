@@ -79,7 +79,7 @@ operator can *do* the thing end-to-end, not just see it.
 | --- | --- | --- |
 | ✅ 5.0 | **Overview / mission control** | `/` renders live tiles for active campaigns, in-flight runs, pending approvals, and today's spend backed by `GET /overview`; recent-verdicts feed below; watchroom dark-mode design (Fraunces / DM Sans / JetBrains Mono). |
 | ✅ 5.1 | **Approvals queue (split-pane)** | `/approvals` lists pending-review findings; selecting one renders attack spec + transcript + judge verdict alongside inline approve/reject with keyboard shortcuts. |
-| ⬜ 5.2 | **SSE event stream** | `GET /events` emits run-completed / verdict-rendered / approval-decided events; overview tiles and approvals queue refresh without polling. |
+| ✅ 5.2 | **SSE event stream** | `GET /events` emits run-completed / verdict-rendered / approval-decided events; overview tiles and approvals queue refresh without polling. |
 | ⬜ 5.3 | **Campaigns list + detail** | `/campaigns` shows every campaign with progress + spend; `/campaigns/:id` lists runs with verdicts and deep-links to transcripts. |
 | ⬜ 5.4 | **Campaign control actions** | Start / pause / cancel on a campaign card hit `POST /campaigns/:id/{start,pause,cancel}` and reflect new status in the UI within the next event tick. |
 | ⬜ 5.5 | **Create-campaign wizard** | `/campaigns/new` (target → categories → budget) creates a campaign via `POST /campaigns` and routes to its detail page. |
