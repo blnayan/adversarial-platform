@@ -15,6 +15,7 @@ export type PlatformEventName =
   | "verdict.rendered"
   | "approval.decided"
   | "campaign.started"
+  | "campaign.paused"
   | "campaign.completed"
   | "campaign.aborted";
 
@@ -46,6 +47,7 @@ export interface PlatformEventPayloads {
   "verdict.rendered": VerdictRenderedPayload;
   "approval.decided": ApprovalDecidedPayload;
   "campaign.started": CampaignLifecyclePayload;
+  "campaign.paused": CampaignLifecyclePayload;
   "campaign.completed": CampaignLifecyclePayload;
   "campaign.aborted": CampaignLifecyclePayload;
 }
@@ -104,6 +106,7 @@ export const PLATFORM_EVENT_NAMES: readonly PlatformEventName[] = [
   "verdict.rendered",
   "approval.decided",
   "campaign.started",
+  "campaign.paused",
   "campaign.completed",
   "campaign.aborted",
 ];

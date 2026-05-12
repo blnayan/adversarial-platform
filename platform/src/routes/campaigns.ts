@@ -9,6 +9,11 @@ import {
   listCampaigns,
 } from "../services/campaign/campaignViews.js";
 import {
+  CampaignControlError,
+  cancelCampaign,
+  pauseCampaign,
+} from "../services/campaign/controlCampaign.js";
+import {
   EnqueueCampaignError,
   enqueueCampaign,
 } from "../services/campaign/enqueueCampaign.js";
@@ -109,6 +114,46 @@ export async function registerCampaignRoutes(app: FastifyInstance) {
         return reply.status(status).send({ error: err.code, message: err.message });
       }
       request.log.error({ err }, "enqueueCampaign failed");
+      return reply.status(500).send({ error: "internal_error" });
+    }
+  });
+
+  app.post("/campaigns/:id/pause", async (request, reply) => {
+    const parse = IdParam.safeParse(request.params);
+    if (!parse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: parse.error.flatten() });
+    }
+    try {
+      const updated = await pauseCampaign(parse.data.id);
+      return reply.status(200).send(updated);
+    } catch (err) {
+      if (err instanceof CampaignControlError) {
+        const status = err.code === "campaign_not_found" ? 404 : 409;
+        return reply.status(status).send({ error: err.code, message: err.message });
+      }
+      request.log.error({ err }, "pauseCampaign failed");
+      return reply.status(500).send({ error: "internal_error" });
+    }
+  });
+
+  app.post("/campaigns/:id/cancel", async (request, reply) => {
+    const parse = IdParam.safeParse(request.params);
+    if (!parse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: parse.error.flatten() });
+    }
+    try {
+      const updated = await cancelCampaign(parse.data.id);
+      return reply.status(200).send(updated);
+    } catch (err) {
+      if (err instanceof CampaignControlError) {
+        const status = err.code === "campaign_not_found" ? 404 : 409;
+        return reply.status(status).send({ error: err.code, message: err.message });
+      }
+      request.log.error({ err }, "cancelCampaign failed");
       return reply.status(500).send({ error: "internal_error" });
     }
   });

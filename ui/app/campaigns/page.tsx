@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { CampaignControls } from "@/components/CampaignControls";
 import { CampaignStatusPill } from "@/components/CampaignStatusPill";
 import { listCampaigns } from "@/lib/api";
 import type { CampaignSummary, CampaignsList } from "@/lib/types";
@@ -182,6 +183,9 @@ function CampaignRow({ row }: { row: CampaignSummary }) {
           <CampaignStatusPill status={row.status} />
         </div>
       </Link>
+      <div className="px-5 pb-4 md:flex md:justify-end">
+        <CampaignControls campaignId={row.id} status={row.status} size="compact" />
+      </div>
     </li>
   );
 }

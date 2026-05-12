@@ -129,6 +129,20 @@ export type CampaignStatus =
   | "completed"
   | "aborted";
 
+// Raw campaigns row returned by the {start,pause,cancel} routes — narrow
+// projection used only for mutation responses; reads continue to use the
+// enriched CampaignSummary / CampaignDetail shapes below.
+export interface Campaign {
+  id: string;
+  targetId: string;
+  name: string;
+  status: CampaignStatus;
+  categories: string[];
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
 export interface CampaignProgress {
   total: number;
   completed: number;

@@ -12,6 +12,7 @@ export type ServerEventName =
   | "verdict.rendered"
   | "approval.decided"
   | "campaign.started"
+  | "campaign.paused"
   | "campaign.completed"
   | "campaign.aborted";
 
@@ -32,6 +33,7 @@ const INVALIDATIONS: Record<ServerEventName, ReadonlyArray<readonly unknown[]>> 
     ["findings", { status: "pending_review" }],
   ],
   "campaign.started": [["overview"], ["campaigns"]],
+  "campaign.paused": [["overview"], ["campaigns"]],
   "campaign.completed": [["overview"], ["campaigns"]],
   "campaign.aborted": [["overview"], ["campaigns"]],
 };

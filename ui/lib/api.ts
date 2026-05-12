@@ -1,5 +1,6 @@
 import type {
   ApprovalResult,
+  Campaign,
   CampaignDetail,
   CampaignsList,
   Finding,
@@ -20,12 +21,20 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // Only force content-type when we're actually sending a body — Fastify
+  // rejects an empty body with `content-type: application/json` (400
+  // FST_ERR_CTP_EMPTY_JSON_BODY), which breaks the bodyless POSTs that
+  // slice 5.4's pause/cancel routes use.
+  const hasBody = init?.body !== undefined && init?.body !== null;
+  const headers: Record<string, string> = {
+    ...(init?.headers as Record<string, string> | undefined ?? {}),
+  };
+  if (hasBody && !Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) {
+    headers["content-type"] = "application/json";
+  }
   const res = await fetch(path, {
     ...init,
-    headers: {
-      "content-type": "application/json",
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
   const text = await res.text();
   let body: unknown = text;
@@ -58,6 +67,35 @@ export async function listCampaigns(): Promise<CampaignsList> {
 
 export async function getCampaign(id: string): Promise<CampaignDetail> {
   return request<CampaignDetail>(`/api/campaigns/${encodeURIComponent(id)}`);
+}
+
+export async function startCampaign(input: {
+  id: string;
+  targetVersion: string;
+  limit?: number;
+}): Promise<unknown> {
+  return request<unknown>(
+    `/api/campaigns/${encodeURIComponent(input.id)}/start`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        targetVersion: input.targetVersion,
+        ...(input.limit !== undefined ? { limit: input.limit } : {}),
+      }),
+    },
+  );
+}
+
+export async function pauseCampaign(id: string): Promise<Campaign> {
+  return request<Campaign>(`/api/campaigns/${encodeURIComponent(id)}/pause`, {
+    method: "POST",
+  });
+}
+
+export async function cancelCampaignRequest(id: string): Promise<Campaign> {
+  return request<Campaign>(`/api/campaigns/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
 }
 
 export async function listFindings(opts: {

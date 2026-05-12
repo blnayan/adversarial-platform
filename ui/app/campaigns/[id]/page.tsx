@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { use } from "react";
+import { CampaignControls } from "@/components/CampaignControls";
 import { CampaignStatusPill } from "@/components/CampaignStatusPill";
 import { getCampaign } from "@/lib/api";
 import type {
@@ -98,6 +99,7 @@ function CampaignHeader({ detail }: { detail: CampaignDetail }) {
           ))}
         </div>
       </div>
+      <CampaignControls campaignId={detail.id} status={detail.status} />
     </section>
   );
 }
