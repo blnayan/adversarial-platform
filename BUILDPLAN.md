@@ -95,6 +95,7 @@ operator can *do* the thing end-to-end, not just see it.
 | ⬜ 5.15 | **Reports + share links** | `/reports` lists documented findings with one-click PDF export and a read-only share-token route (`/r/:token`) that renders the report without auth. |
 | ✅ 5.16 | **Navigation consolidation** | Operations route group (`/operations/{campaigns,coverage,attacks}`) with shared tab layout; cost dashboard absorbed into Watchroom as `<CostBurnPanel>`; old paths 302-redirect; top nav drops from 8 to 5 items. |
 | ✅ 5.17 | **Remove Coverage matrix** | Drop `/operations/coverage`, `GET /coverage`, `getCoverage` helper, Coverage types, SSE invalidations, integration + UI tests; `/coverage` now 302s to `/operations/campaigns`. Reverses slice 5.9 — Operations tabs simplify to Campaigns / Attacks. |
+| ✅ 5.18 | **Finding detail = artifact view** | `/findings/[id]` becomes a read-only forensic surface — attack spec + request/response transcript + judge verdict & evidence pack via new shared `<FindingArtifact>` component reused by `/approvals`. Approve/reject UI removed from the detail page; pending findings show a pointer to `/approvals`. |
 
 ---
 

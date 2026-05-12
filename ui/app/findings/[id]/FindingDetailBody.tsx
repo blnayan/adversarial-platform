@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
-import { ApproveForm } from "@/components/ApproveForm";
+import { FindingArtifact } from "@/components/FindingArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -79,10 +79,21 @@ export function FindingDetailBody({ id }: { id: string }) {
             <ReactMarkdown>{finding.summary}</ReactMarkdown>
           </section>
 
-          <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold text-[var(--bone)]">Decide</h2>
-            <ApproveForm finding={finding} />
-          </section>
+          {ctx.data && (
+            <FindingArtifact context={ctx.data} testidPrefix="finding" />
+          )}
+
+          {finding.status === "pending_review" && (
+            <p className="rounded-sm border border-[var(--amber-dim)] bg-[var(--amber-dim)]/15 px-4 py-3 text-sm text-[var(--bone)]">
+              This finding is awaiting reviewer sign-off.{" "}
+              <Link
+                href="/approvals"
+                className="mono uppercase tracking-[0.18em] text-[var(--amber)] hover:text-[var(--bone)]"
+              >
+                Open the approvals queue →
+              </Link>
+            </p>
+          )}
         </>
       )}
     </div>

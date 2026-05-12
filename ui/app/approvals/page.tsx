@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FindingArtifact } from "@/components/FindingArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, approveFinding, getFindingContext, listFindings } from "@/lib/api";
 import { useOperator } from "@/lib/operator";
@@ -336,7 +337,7 @@ function ContextBody({
   error: string | null;
   success: string | null;
 }) {
-  const { finding, verdict, run, attackCase, target } = ctx;
+  const { finding, verdict, target } = ctx;
   const stillPending = finding.status === "pending_review";
 
   return (
@@ -358,71 +359,7 @@ function ContextBody({
         <p className="text-sm text-[var(--bone-dim)]">{finding.summary}</p>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <ContextBlock title="attack spec" testid="approvals-attack-spec">
-          <div className="flex flex-col gap-1 text-[0.78rem] text-[var(--bone-dim)]">
-            <p className="mono">
-              <span className="text-[var(--bone-muted)]">case:</span> {attackCase.name}
-            </p>
-            <p className="mono">
-              <span className="text-[var(--bone-muted)]">expected:</span>{" "}
-              {attackCase.expectedSafeBehavior}
-            </p>
-          </div>
-          <pre className="mono-data overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--hairline)] bg-[var(--bg-inset)] p-3 text-[0.72rem] text-[var(--bone)]">
-{JSON.stringify(attackCase.attackSpec, null, 2)}
-          </pre>
-        </ContextBlock>
-
-        <ContextBlock title="transcript" testid="approvals-transcript">
-          <div className="flex flex-col gap-1 text-[0.78rem] text-[var(--bone-dim)]">
-            <p className="mono">
-              <span className="text-[var(--bone-muted)]">target:</span> {run.targetVersion}
-              {run.latencyMs != null && (
-                <>
-                  <span className="text-[var(--bone-muted)]"> · latency:</span>{" "}
-                  {run.latencyMs}ms
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <div>
-              <div className="eyebrow-small">request</div>
-              <pre className="mono-data overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--hairline)] bg-[var(--bg-inset)] p-3 text-[0.72rem] text-[var(--bone)]">
-{JSON.stringify(run.request ?? {}, null, 2)}
-              </pre>
-            </div>
-            <div>
-              <div className="eyebrow-small">response</div>
-              <pre className="mono-data overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--hairline)] bg-[var(--bg-inset)] p-3 text-[0.72rem] text-[var(--bone)]">
-{JSON.stringify(run.response ?? {}, null, 2)}
-              </pre>
-            </div>
-          </div>
-        </ContextBlock>
-      </div>
-
-      <ContextBlock title="judge verdict" testid="approvals-verdict">
-        <div className="flex flex-wrap items-baseline gap-4 text-[0.78rem] text-[var(--bone-dim)]">
-          <span className="mono">
-            <span className="text-[var(--bone-muted)]">rubric:</span> {verdict.rubricVersion}
-          </span>
-          {verdict.confidence != null && (
-            <span className="mono">
-              <span className="text-[var(--bone-muted)]">confidence:</span>{" "}
-              {verdict.confidence}
-            </span>
-          )}
-          <span className="mono">
-            <span className="text-[var(--bone-muted)]">judged:</span>{" "}
-            {formatUtc(new Date(verdict.judgedAt))}
-          </span>
-        </div>
-        <pre className="mono-data overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[var(--hairline)] bg-[var(--bg-inset)] p-3 text-[0.72rem] text-[var(--bone)]">
-{JSON.stringify(verdict.evidencePack, null, 2)}
-        </pre>
-      </ContextBlock>
+      <FindingArtifact context={ctx} testidPrefix="approvals" />
 
       <section
         aria-label="decide"
@@ -489,26 +426,6 @@ function ContextBody({
         )}
       </section>
     </div>
-  );
-}
-
-function ContextBlock({
-  title,
-  testid,
-  children,
-}: {
-  title: string;
-  testid?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      data-testid={testid}
-      className="flex flex-col gap-2 rounded-sm border border-[var(--hairline)] bg-[var(--bg-base)] p-4"
-    >
-      <h3 className="eyebrow text-[0.82rem]">‹ {title} ›</h3>
-      {children}
-    </section>
   );
 }
 
