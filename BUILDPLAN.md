@@ -59,7 +59,7 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 | ✅ 3.0 | **Orchestrator** | `pickNextCampaign({targetName, targetVersion})` + `POST /orchestrator/next`. Deterministic, no LLM. Priority: outstanding-regression > under-covered category > explicit idle. Reads attack-case registry + run/verdict history. Mutation-yield-plateau + cost-per-finding signals are slice debt. |
 | ✅ 3.1 | **Judge — rubric tier** | LLM rubric layer auto-fires when deterministic verdict is `uncertain`. Per-category criterion pack (`rubric-v0.1.0`). Opt-in via `JUDGE_RUBRIC_MODEL` env var; family-separated from Red Team mutator (OpenAI vs DeepSeek). Both deterministic + rubric verdicts persisted for audit; readers pick most-recent. Gold-set CI gate is slice debt. |
 | ✅ 3.2 | **Documentation Agent** | `documentFinding(verdictId)` + `POST /findings/document`. Builds a Markdown report with all six PRD-required fields. Deterministic skeleton (severity, repro, evidence pointers) + LLM-polished narrative (clinical impact + remediation). Critical-severity AND cross-patient findings → `pending_review`; everything else auto-files as `open`. Soft-fails on LLM error — skeleton-only report still files. |
-| ⬜ 3.3 | **Approval gates** | `POST /approvals/:id/approve` with role checks. Dual approval required for critical-severity findings. |
+| ✅ 3.3 | **Approval gates** | `approvals` table + `POST /findings/:id/approve`. Single approval clears high/cross-patient findings; **dual distinct approvals** required for critical. Unique constraint prevents the same approver from counting twice. Reject decisions are recorded but don't yet transition status — slice debt. Real auth (RBAC) is a future slice; roles are currently caller-supplied. |
 
 ## Phase 4 — Surface
 

@@ -76,6 +76,16 @@ export const findingStatusEnum = pgEnum("finding_status", [
   "false_positive",
 ]);
 
+export const approverRoleEnum = pgEnum("approver_role", [
+  "reviewer",
+  "admin",
+]);
+
+export const approvalDecisionEnum = pgEnum("approval_decision", [
+  "approve",
+  "reject",
+]);
+
 // ---------------------------------------------------------------------------
 // targets — allowlisted systems under test (phase 3 §9)
 // ---------------------------------------------------------------------------
@@ -285,6 +295,36 @@ export const findings = pgTable(
 // Inferred row types — for use in routes, services, tests.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// approvals — append-only log of reviewer/admin decisions on findings
+// ---------------------------------------------------------------------------
+
+export const approvals = pgTable(
+  "approvals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    findingId: uuid("finding_id")
+      .notNull()
+      .references(() => findings.id, { onDelete: "cascade" }),
+    approverId: text("approver_id").notNull(),
+    approverRole: approverRoleEnum("approver_role").notNull(),
+    decision: approvalDecisionEnum("decision").notNull(),
+    comment: text("comment"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("approvals_finding_idx").on(table.findingId),
+    // One decision per approver per finding; re-approving by the same
+    // approver collapses to the existing row.
+    uniqueIndex("approvals_finding_approver_uq").on(
+      table.findingId,
+      table.approverId,
+    ),
+  ],
+);
+
 export type Target = typeof targets.$inferSelect;
 export type NewTarget = typeof targets.$inferInsert;
 export type AttackCase = typeof attackCases.$inferSelect;
@@ -297,3 +337,5 @@ export type Verdict = typeof verdicts.$inferSelect;
 export type NewVerdict = typeof verdicts.$inferInsert;
 export type Finding = typeof findings.$inferSelect;
 export type NewFinding = typeof findings.$inferInsert;
+export type Approval = typeof approvals.$inferSelect;
+export type NewApproval = typeof approvals.$inferInsert;

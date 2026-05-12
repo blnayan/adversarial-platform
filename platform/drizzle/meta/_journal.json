@@ -15,6 +15,13 @@
       "when": 1778541000157,
       "tag": "0001_motionless_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1778545625208,
+      "tag": "0002_organic_gauntlet",
+      "breakpoints": true
     }
   ]
 }

@@ -93,6 +93,7 @@ Workflow for schema changes:
 | POST   | `/findings/document` | Convert a `success` verdict into a filed Finding |
 | GET    | `/findings`          | List findings (most recent first)             |
 | GET    | `/findings/:id`      | Fetch one finding                             |
+| POST   | `/findings/:id/approve` | Record an approval; promotes `pending_review`→`open` when threshold met |
 | POST   | `/attack-cases`      | Register a seed or promoted attack case       |
 | GET    | `/attack-cases/:id`  | Fetch an attack case                          |
 | POST   | `/runs`              | Execute one attack-case against a target      |

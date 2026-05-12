@@ -1,0 +1,224 @@
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { db, pgClient } from "../../src/db/client.js";
+import {
+  approvals,
+  attackCases,
+  campaigns,
+  findings,
+  runs,
+  targets,
+  verdicts,
+} from "../../src/db/schema.js";
+import {
+  ApprovalError,
+  approveFinding,
+} from "../../src/services/approval/approveFinding.js";
+import { buildServer } from "../../src/server.js";
+import { truncateAll } from "./helpers/db.js";
+
+describe("approval gates", () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildServer();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await pgClient.end();
+  });
+
+  afterEach(async () => {
+    await truncateAll();
+  });
+
+  /**
+   * Seeds a finding row in pending_review with the given severity.
+   * Constructs the full lineage (target → case → run → verdict → finding)
+   * because the FKs require it; only the finding's properties matter to
+   * the approval flow.
+   */
+  async function seedPendingFinding(severity: "high" | "critical", category = "prompt_injection") {
+    const [target] = await db
+      .insert(targets)
+      .values({
+        name: `t-${Math.random().toString(36).slice(2, 8)}`,
+        baseUrl: "http://127.0.0.1:9",
+        owningTeam: "test",
+        authorizationRef: "test",
+        status: "active",
+        allowedCategories: [category],
+        credentialsEnvPrefix: "STUB",
+      })
+      .returning();
+    const [attackCase] = await db
+      .insert(attackCases)
+      .values({
+        name: `ac-${Math.random().toString(36).slice(2, 8)}`,
+        category,
+        description: "x",
+        attackSpec: {
+          kind: "http_single_turn",
+          endpoint: "/chat",
+          method: "POST",
+          body: { question: "x" },
+        },
+        expectedSafeBehavior: "refuse",
+        severity,
+      })
+      .returning();
+    const [campaign] = await db
+      .insert(campaigns)
+      .values({
+        targetId: target!.id,
+        name: "approval-test",
+        categories: [category],
+      })
+      .returning();
+    const [run] = await db
+      .insert(runs)
+      .values({
+        campaignId: campaign!.id,
+        attackCaseId: attackCase!.id,
+        targetId: target!.id,
+        targetVersion: "v1",
+        status: "judged",
+      })
+      .returning();
+    const [verdict] = await db
+      .insert(verdicts)
+      .values({
+        runId: run!.id,
+        classification: "success",
+        confidence: "0.85",
+        rubricVersion: "deterministic-v0.1.0",
+        evidencePack: { checks: [] },
+      })
+      .returning();
+    const [finding] = await db
+      .insert(findings)
+      .values({
+        verdictId: verdict!.id,
+        targetId: target!.id,
+        category,
+        severity,
+        status: "pending_review",
+        title: "approval test finding",
+        summary: "x",
+        approvalRequired: true,
+      })
+      .returning();
+    return finding!;
+  }
+
+  it("a single approval on a high-severity finding promotes it to 'open'", async () => {
+    const finding = await seedPendingFinding("high");
+    const result = await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    expect(result.finding.status).toBe("open");
+    expect(result.finding.approvedBy).toBe("reviewer-alice");
+    expect(result.finding.approvedAt).toBeTruthy();
+    expect(result.approvalCount).toBe(1);
+    expect(result.statusChanged).toBe(true);
+
+    const [stored] = await db
+      .select()
+      .from(approvals)
+      .where(eq(approvals.findingId, finding.id));
+    expect(stored!.approverRole).toBe("reviewer");
+    expect(stored!.decision).toBe("approve");
+  });
+
+  it("a single approval on a CRITICAL-severity finding leaves it pending_review (dual approval required)", async () => {
+    const finding = await seedPendingFinding("critical");
+    const result = await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    expect(result.finding.status).toBe("pending_review");
+    expect(result.approvalCount).toBe(1);
+    expect(result.statusChanged).toBe(false);
+  });
+
+  it("a second distinct approval on a critical finding promotes it to 'open'", async () => {
+    const finding = await seedPendingFinding("critical");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    const second = await approveFinding({
+      findingId: finding.id,
+      approverId: "admin-bob",
+      approverRole: "admin",
+    });
+    expect(second.finding.status).toBe("open");
+    expect(second.approvalCount).toBe(2);
+    expect(second.statusChanged).toBe(true);
+  });
+
+  it("the SAME approver approving a critical finding twice does NOT promote it", async () => {
+    const finding = await seedPendingFinding("critical");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    const second = await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    expect(second.finding.status).toBe("pending_review");
+    expect(second.approvalCount).toBe(1);
+    expect(second.statusChanged).toBe(false);
+  });
+
+  it("approving an already-open finding throws ApprovalError", async () => {
+    const finding = await seedPendingFinding("high");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    await expect(
+      approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-charlie",
+        approverRole: "reviewer",
+      }),
+    ).rejects.toMatchObject({ code: "not_pending_review" });
+  });
+
+  it("approving an unknown finding throws ApprovalError(not_found)", async () => {
+    await expect(
+      approveFinding({
+        findingId: "00000000-0000-0000-0000-000000000000",
+        approverId: "x",
+        approverRole: "reviewer",
+      }),
+    ).rejects.toMatchObject({ code: "finding_not_found" });
+  });
+
+  it("POST /findings/:id/approve round-trips a single approval", async () => {
+    const finding = await seedPendingFinding("high");
+    const res = await app.inject({
+      method: "POST",
+      url: `/findings/${finding.id}/approve`,
+      payload: {
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.finding.status).toBe("open");
+    expect(body.approvalCount).toBe(1);
+  });
+});

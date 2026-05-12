@@ -4,6 +4,10 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { findings } from "../db/schema.js";
 import {
+  ApprovalError,
+  approveFinding,
+} from "../services/approval/approveFinding.js";
+import {
   DocumentationError,
   documentFinding,
   getDefaultDocumentationClient,
@@ -78,5 +82,48 @@ export async function registerFindingRoutes(app: FastifyInstance) {
       .from(findings)
       .orderBy(desc(findings.createdAt));
     return { findings: rows };
+  });
+
+  const ApproveBody = z.object({
+    approverId: z.string().min(1).max(120),
+    approverRole: z.enum(["reviewer", "admin"]),
+    comment: z.string().max(2000).optional(),
+  });
+
+  app.post("/findings/:id/approve", async (request, reply) => {
+    const params = IdParam.safeParse(request.params);
+    if (!params.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: params.error.flatten() });
+    }
+    const body = ApproveBody.safeParse(request.body);
+    if (!body.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: body.error.flatten() });
+    }
+
+    try {
+      const result = await approveFinding({
+        findingId: params.data.id,
+        approverId: body.data.approverId,
+        approverRole: body.data.approverRole,
+        ...(body.data.comment ? { comment: body.data.comment } : {}),
+      });
+      return reply.status(200).send(result);
+    } catch (err) {
+      if (err instanceof ApprovalError) {
+        const status =
+          err.code === "finding_not_found"
+            ? 404
+            : err.code === "not_pending_review"
+              ? 409
+              : 400;
+        return reply.status(status).send({ error: err.code, message: err.message });
+      }
+      request.log.error({ err }, "approveFinding failed");
+      return reply.status(500).send({ error: "internal_error" });
+    }
   });
 }
