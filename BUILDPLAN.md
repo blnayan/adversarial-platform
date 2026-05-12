@@ -65,7 +65,7 @@ pipeline live, end-to-end loop demonstrable via `pnpm campaign:run`.
 
 | # | Slice | Done when |
 | --- | --- | --- |
-| ⬜ 4.0 | **Operator UI** (Next.js) | Campaign view, finding inbox, approval queue, target registry. Read-only first, then approval actions. |
+| ✅ 4.0 | **Operator UI — Findings + Approve** | Next.js 15 + Tailwind v4 + TanStack Query in `ui/`. Dashboard, `/findings` list, `/findings/:id` with Markdown report + approve/reject form. `useOperator()` localStorage identity hook + demo-build banner (no auth — real RBAC is debt). 10 component tests. `/targets` + `/campaigns` views deferred to a follow-up slice. |
 | ✅ 4.1 | **Langfuse traces (cloud, env-gated)** | Tracer interface + Langfuse production impl; recordLlmCall fans out to it. All 3 LLM tiers automatically emit generations with role + model + usage + lineage metadata. Opt-in via `LANGFUSE_PUBLIC_KEY` / `SECRET_KEY` / `BASE_URL`. Trace-of-prompt-content + dashboards-from-rubric-gold-set still slice debt. |
 | ✅ 4.2 | **Cost analysis report** | `llm_calls` table captures every LLM round-trip with role + tokens + latency + cost (snapshotted at insert). All three LLM tiers instrumented. `pnpm costs:report` aggregates totals + per-agent + per-model. [`docs/cost-analysis.md`](./docs/cost-analysis.md) walks scale projection from 100 → 100K runs/day with architectural changes per tier. |
 

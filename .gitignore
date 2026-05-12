@@ -2,6 +2,11 @@ node_modules/
 dist/
 coverage/
 
+# Next.js build artifacts
+.next/
+next-env.d.ts
+.turbo/
+
 .env
 .env.local
 .env.*.local
