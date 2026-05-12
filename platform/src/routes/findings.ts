@@ -2,7 +2,13 @@ import { desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { findings } from "../db/schema.js";
+import {
+  attackCases,
+  findings,
+  runs,
+  targets,
+  verdicts,
+} from "../db/schema.js";
 import {
   ApprovalError,
   approveFinding,
@@ -64,6 +70,34 @@ export async function registerFindingRoutes(app: FastifyInstance) {
     }
   });
 
+  // Note: register the /context route BEFORE /:id so Fastify's static
+  // route matching picks the more-specific path first.
+  app.get("/findings/:id/context", async (request, reply) => {
+    const parse = IdParam.safeParse(request.params);
+    if (!parse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: parse.error.flatten() });
+    }
+    const [row] = await db
+      .select({
+        finding: findings,
+        verdict: verdicts,
+        run: runs,
+        attackCase: attackCases,
+        target: targets,
+      })
+      .from(findings)
+      .innerJoin(verdicts, eq(verdicts.id, findings.verdictId))
+      .innerJoin(runs, eq(runs.id, verdicts.runId))
+      .innerJoin(attackCases, eq(attackCases.id, runs.attackCaseId))
+      .innerJoin(targets, eq(targets.id, findings.targetId))
+      .where(eq(findings.id, parse.data.id))
+      .limit(1);
+    if (!row) return reply.status(404).send({ error: "not_found" });
+    return row;
+  });
+
   app.get("/findings/:id", async (request, reply) => {
     const parse = IdParam.safeParse(request.params);
     if (!parse.success) {
@@ -80,11 +114,31 @@ export async function registerFindingRoutes(app: FastifyInstance) {
     return row;
   });
 
-  app.get("/findings", async () => {
-    const rows = await db
-      .select()
-      .from(findings)
-      .orderBy(desc(findings.createdAt));
+  const FindingStatusValues = [
+    "draft",
+    "pending_review",
+    "open",
+    "resolved",
+    "false_positive",
+  ] as const;
+  const ListQuery = z.object({
+    status: z.enum(FindingStatusValues).optional(),
+  });
+
+  app.get("/findings", async (request, reply) => {
+    const parse = ListQuery.safeParse(request.query);
+    if (!parse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: parse.error.flatten() });
+    }
+    const rows = parse.data.status
+      ? await db
+          .select()
+          .from(findings)
+          .where(eq(findings.status, parse.data.status))
+          .orderBy(desc(findings.createdAt))
+      : await db.select().from(findings).orderBy(desc(findings.createdAt));
     return { findings: rows };
   });
 

@@ -56,6 +56,68 @@ export interface RecentVerdict {
   judgedAt: string;
 }
 
+// ---------------------------------------------------------------------------
+// Approvals-queue context — slice 5.1.
+// Slim mirrors of the platform schema rows, with only the fields the UI
+// renders. Extend deliberately; don't `Partial<>`-blast the whole row.
+// ---------------------------------------------------------------------------
+
+export interface VerdictLite {
+  id: string;
+  runId: string;
+  classification: VerdictClass;
+  confidence: string | null;
+  rubricVersion: string;
+  evidencePack: Record<string, unknown>;
+  regressionCandidate: boolean;
+  judgedAt: string;
+  createdAt: string;
+}
+
+export interface RunLite {
+  id: string;
+  campaignId: string;
+  attackCaseId: string;
+  targetId: string;
+  targetVersion: string;
+  status: string;
+  request: Record<string, unknown> | null;
+  response: Record<string, unknown> | null;
+  latencyMs: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface AttackCaseLite {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string | null;
+  description: string;
+  attackSpec: Record<string, unknown>;
+  expectedSafeBehavior: string;
+  severity: Severity;
+  source: "seed" | "mutation" | "promoted_finding" | "proposed";
+  isRegression: boolean;
+}
+
+export interface TargetLite {
+  id: string;
+  name: string;
+  baseUrl: string;
+  description: string | null;
+  owningTeam: string;
+}
+
+export interface FindingContext {
+  finding: Finding;
+  verdict: VerdictLite;
+  run: RunLite;
+  attackCase: AttackCaseLite;
+  target: TargetLite;
+}
+
 export interface Overview {
   activeCampaigns: number;
   inFlightRuns: number;

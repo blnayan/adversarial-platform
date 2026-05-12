@@ -1,4 +1,10 @@
-import type { ApprovalResult, Finding, Overview } from "./types.js";
+import type {
+  ApprovalResult,
+  Finding,
+  FindingContext,
+  FindingStatus,
+  Overview,
+} from "./types.js";
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -44,9 +50,18 @@ export async function getOverview(): Promise<Overview> {
   return request<Overview>("/api/overview");
 }
 
-export async function listFindings(): Promise<Finding[]> {
-  const data = await request<{ findings: Finding[] }>("/api/findings");
+export async function listFindings(opts: {
+  status?: FindingStatus;
+} = {}): Promise<Finding[]> {
+  const qs = opts.status ? `?status=${encodeURIComponent(opts.status)}` : "";
+  const data = await request<{ findings: Finding[] }>(`/api/findings${qs}`);
   return data.findings;
+}
+
+export async function getFindingContext(id: string): Promise<FindingContext> {
+  return request<FindingContext>(
+    `/api/findings/${encodeURIComponent(id)}/context`,
+  );
 }
 
 export async function getFinding(id: string): Promise<Finding> {

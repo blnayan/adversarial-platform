@@ -9,7 +9,7 @@ import { listFindings } from "@/lib/api";
 export default function FindingsListPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["findings"],
-    queryFn: listFindings,
+    queryFn: () => listFindings(),
   });
 
   return (
