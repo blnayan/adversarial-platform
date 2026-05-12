@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/client.js";
@@ -121,8 +121,31 @@ export async function registerFindingRoutes(app: FastifyInstance) {
     "resolved",
     "false_positive",
   ] as const;
+  const SeverityValues = ["low", "medium", "high", "critical"] as const;
+
+  // Comma-separated multi-value facet: `?severity=high,critical`. Each
+  // element is validated against the enum; one bad value rejects the
+  // whole request with 400 so the operator notices a typo rather than
+  // silently dropping a chip.
+  const commaList = <T extends readonly [string, ...string[]]>(values: T) =>
+    z
+      .string()
+      .optional()
+      .transform((s) => (s ? s.split(",").filter(Boolean) : []))
+      .pipe(z.array(z.enum(values)));
+
   const ListQuery = z.object({
-    status: z.enum(FindingStatusValues).optional(),
+    severity: commaList(SeverityValues),
+    category: z
+      .string()
+      .optional()
+      .transform((s) => (s ? s.split(",").filter(Boolean) : [])),
+    status: commaList(FindingStatusValues),
+    targetId: z
+      .string()
+      .optional()
+      .transform((s) => (s ? s.split(",").filter(Boolean) : []))
+      .pipe(z.array(z.string().uuid())),
   });
 
   app.get("/findings", async (request, reply) => {
@@ -132,13 +155,17 @@ export async function registerFindingRoutes(app: FastifyInstance) {
         .status(400)
         .send({ error: "validation_failed", details: parse.error.flatten() });
     }
-    const rows = parse.data.status
-      ? await db
-          .select()
-          .from(findings)
-          .where(eq(findings.status, parse.data.status))
-          .orderBy(desc(findings.createdAt))
-      : await db.select().from(findings).orderBy(desc(findings.createdAt));
+    const { severity, category, status, targetId } = parse.data;
+    const clauses: SQL[] = [];
+    if (severity.length > 0) clauses.push(inArray(findings.severity, severity));
+    if (category.length > 0) clauses.push(inArray(findings.category, category));
+    if (status.length > 0) clauses.push(inArray(findings.status, status));
+    if (targetId.length > 0) clauses.push(inArray(findings.targetId, targetId));
+
+    const baseQuery = db.select().from(findings);
+    const rows = await (clauses.length > 0
+      ? baseQuery.where(and(...clauses)).orderBy(desc(findings.createdAt))
+      : baseQuery.orderBy(desc(findings.createdAt)));
     return { findings: rows };
   });
 

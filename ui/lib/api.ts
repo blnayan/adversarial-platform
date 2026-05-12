@@ -7,6 +7,7 @@ import type {
   FindingContext,
   FindingStatus,
   Overview,
+  Severity,
   TargetsList,
 } from "./types.js";
 
@@ -126,11 +127,38 @@ export async function cancelCampaignRequest(id: string): Promise<Campaign> {
   });
 }
 
-export async function listFindings(opts: {
-  status?: FindingStatus;
-} = {}): Promise<Finding[]> {
-  const qs = opts.status ? `?status=${encodeURIComponent(opts.status)}` : "";
-  const data = await request<{ findings: Finding[] }>(`/api/findings${qs}`);
+export interface ListFindingsFacets {
+  // Accepts either a single value (back-compat for the approvals queue) or
+  // an array of values; arrays serialize as comma-separated strings.
+  status?: FindingStatus | FindingStatus[];
+  severity?: Severity | Severity[];
+  category?: string | string[];
+  targetId?: string | string[];
+}
+
+function facetParam(
+  value: string | readonly string[] | undefined,
+): string | null {
+  if (value == null) return null;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null;
+    return value.join(",");
+  }
+  return value as string;
+}
+
+export async function listFindings(
+  facets: ListFindingsFacets = {},
+): Promise<Finding[]> {
+  const params = new URLSearchParams();
+  for (const key of ["severity", "category", "status", "targetId"] as const) {
+    const v = facetParam(facets[key]);
+    if (v) params.set(key, v);
+  }
+  const qs = params.toString();
+  const data = await request<{ findings: Finding[] }>(
+    qs ? `/api/findings?${qs}` : "/api/findings",
+  );
   return data.findings;
 }
 
