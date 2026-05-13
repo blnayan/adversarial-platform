@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import {
   ApiError,
@@ -32,6 +32,14 @@ function defaultName(targetName: string): string {
 }
 
 export default function CampaignNewPage() {
+  return (
+    <Suspense fallback={null}>
+      <CampaignNewBody />
+    </Suspense>
+  );
+}
+
+function CampaignNewBody() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();

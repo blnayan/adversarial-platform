@@ -1,12 +1,13 @@
 "use client";
 
-// This page uses useSearchParams(); Next 15 prerender complains unless
-// we opt out of static generation. The whole app is auth-gated dynamic
-// rendering anyway.
+// This page uses useSearchParams(); Next 15 prerender bails unless the
+// consumer sits inside a Suspense boundary (force-dynamic doesn't apply
+// to client pages). The body component is wrapped at the bottom of the
+// file.
 export const dynamic = "force-dynamic";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import { signIn } from "@/lib/auth-client";
 
@@ -17,6 +18,14 @@ import { signIn } from "@/lib/auth-client";
 // (admin@local + pass by default — see ui/.env.example).
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginBody />
+    </Suspense>
+  );
+}
+
+function LoginBody() {
   const router = useRouter();
   const search = useSearchParams();
   const next = search.get("next") || "/";

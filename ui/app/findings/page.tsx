@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { listFindings, listTargets } from "@/lib/api";
 import type { Finding, FindingStatus, Severity, TargetRow } from "@/lib/types";
@@ -97,6 +97,14 @@ function toggle<T extends string>(arr: readonly T[], value: T): T[] {
 /* ─── page ───────────────────────────────────────────────────────────── */
 
 export default function FindingsListPage() {
+  return (
+    <Suspense fallback={null}>
+      <FindingsListBody />
+    </Suspense>
+  );
+}
+
+function FindingsListBody() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
