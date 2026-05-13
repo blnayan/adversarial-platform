@@ -17,6 +17,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "seed:cases": "tsx src/scripts/seedCases.ts",
+    "seed:target": "tsx src/scripts/seedTarget.ts",
     "campaign:run": "tsx src/scripts/campaignRun.ts",
     "worker": "tsx src/scripts/worker.ts",
     "mutate": "tsx src/scripts/mutate.ts",

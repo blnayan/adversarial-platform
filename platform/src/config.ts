@@ -39,6 +39,11 @@ const EnvSchema = z.object({
   // Accept empty string (test setup blanks it) — don't enforce .url()
   // until we actually try to instantiate the client.
   LANGFUSE_BASE_URL: z.string().optional(),
+  // The Clinical Co-Pilot agent's base URL. The only target-related env
+  // var the operator has to set — everything else (name, owning team,
+  // authorization ref, credentials env prefix, allowed categories) is
+  // derived to keep the local single-target setup zero-config.
+  TARGET_BASE_URL: z.string().url().default("http://localhost:8080"),
 });
 
 const parsed = EnvSchema.safeParse(process.env);
