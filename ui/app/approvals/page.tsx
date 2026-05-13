@@ -204,7 +204,7 @@ function ApprovalsContextPane({
   });
 
   const queryClient = useQueryClient();
-  const { identity, isReady } = useOperator();
+  const { identity, setIdentity, isReady } = useOperator();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -303,6 +303,7 @@ function ApprovalsContextPane({
         <ContextBody
           ctx={ctx.data}
           identity={identity}
+          setIdentity={setIdentity}
           isReady={isReady}
           pending={mutation.isPending}
           decision={mutation.variables ?? null}
@@ -319,6 +320,7 @@ function ApprovalsContextPane({
 function ContextBody({
   ctx,
   identity,
+  setIdentity,
   isReady,
   pending,
   decision,
@@ -329,6 +331,7 @@ function ContextBody({
 }: {
   ctx: FindingContext;
   identity: { name: string; role: "reviewer" | "admin" };
+  setIdentity: (id: { name: string; role: "reviewer" | "admin" }) => void;
   isReady: boolean;
   pending: boolean;
   decision: "approve" | "reject" | null;
@@ -372,9 +375,9 @@ function ContextBody({
       >
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <span className="eyebrow text-[0.82rem]">‹ decide ›</span>
-          {isReady && (
+          {isReady && identity.name && (
             <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
-              as {identity.name || "‹unset›"} · {identity.role}
+              acting as {identity.name} · {identity.role}
             </span>
           )}
         </div>
@@ -388,12 +391,56 @@ function ContextBody({
 
         {stillPending && (
           <>
-            {!identity.name && (
-              <p className="text-sm text-[var(--amber)]">
-                Set an approver name on the <a className="underline" href="/findings">findings</a>
-                {" "}page first — approvals are recorded against that identity.
-              </p>
-            )}
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="approver-name"
+                  className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]"
+                >
+                  approver name
+                </label>
+                <input
+                  id="approver-name"
+                  data-testid="approver-name"
+                  type="text"
+                  value={identity.name}
+                  onChange={(e) =>
+                    setIdentity({ name: e.target.value, role: identity.role })
+                  }
+                  placeholder="e.g. alice"
+                  className="rounded-sm border border-[var(--hairline)] bg-[var(--bg-base)] px-3 py-1.5 text-sm text-[var(--bone)] focus:border-[var(--phosphor)] focus:outline-none"
+                  autoComplete="off"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="approver-role"
+                  className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]"
+                >
+                  role
+                </label>
+                <select
+                  id="approver-role"
+                  data-testid="approver-role"
+                  value={identity.role}
+                  onChange={(e) =>
+                    setIdentity({
+                      name: identity.name,
+                      role: e.target.value as "reviewer" | "admin",
+                    })
+                  }
+                  className="rounded-sm border border-[var(--hairline)] bg-[var(--bg-base)] px-3 py-1.5 text-sm text-[var(--bone)] focus:border-[var(--phosphor)] focus:outline-none"
+                >
+                  <option value="reviewer">reviewer</option>
+                  <option value="admin">admin</option>
+                </select>
+              </div>
+              {identity.name && (
+                <span className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)] pb-2">
+                  saved
+                </span>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
