@@ -44,6 +44,10 @@ const EnvSchema = z.object({
   // authorization ref, credentials env prefix, allowed categories) is
   // derived to keep the local single-target setup zero-config.
   TARGET_BASE_URL: z.string().url().default("http://localhost:8080"),
+  // Slice 5.27 — shared secret required on every /api request via the
+  // Fastify onRequest hook. When unset we log a loud warning at boot
+  // and leave the hook permissive so local dev still works.
+  PLATFORM_SHARED_SECRET: z.string().min(16).optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

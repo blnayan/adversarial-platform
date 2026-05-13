@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import { config } from "./config.js";
+import { registerSharedSecretGate } from "./plugins/sharedSecret.js";
 import { registerAttackCaseRoutes } from "./routes/attackCases.js";
 import { registerCampaignRoutes } from "./routes/campaigns.js";
 import { registerCostsRoutes } from "./routes/costs.js";
@@ -23,6 +24,8 @@ export async function buildServer() {
     service: "agentforge-platform",
     version: "0.0.1",
   }));
+
+  await registerSharedSecretGate(app);
 
   await registerTargetRoutes(app);
   await registerCampaignRoutes(app);
@@ -56,7 +59,11 @@ async function main() {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
   try {
-    await app.listen({ port: config.PORT, host: "0.0.0.0" });
+    // Slice 5.27 — bind to loopback only. The UI talks to the platform
+    // through a server-side Route Handler that injects the shared secret,
+    // so there's no reason to expose Fastify on the LAN. The BullMQ
+    // worker speaks to Redis directly, not to Fastify, so this is safe.
+    await app.listen({ port: config.PORT, host: "127.0.0.1" });
   } catch (err) {
     app.log.error({ err }, "server failed to start");
     process.exit(1);
