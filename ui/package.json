@@ -11,8 +11,7 @@
   "scripts": {
     "dev": "next dev --port 4001",
     "build": "next build",
-    "start": "next start --port 4001",
-    "start:prod": "node --env-file-if-exists=.env.local --import=tsx scripts/migrate-auth.ts && node --env-file-if-exists=.env.local --import=tsx scripts/seed-admin.ts && next start --port ${PORT:-4001} --hostname 0.0.0.0",
+    "start": "node --env-file-if-exists=.env.local --import=tsx scripts/migrate-auth.ts && node --env-file-if-exists=.env.local --import=tsx scripts/seed-admin.ts && next start --port ${PORT:-4001} --hostname 0.0.0.0",
     "migrate:auth": "node --env-file-if-exists=.env.local --import=tsx scripts/migrate-auth.ts",
     "typecheck": "tsc --noEmit",
     "seed:admin": "node --env-file-if-exists=.env.local --import=tsx scripts/seed-admin.ts",
