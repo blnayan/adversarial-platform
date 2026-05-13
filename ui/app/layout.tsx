@@ -18,6 +18,13 @@ const jetbrains = JetBrains_Mono({
   variable: "--font-mono",
 });
 
+// The whole app is auth-gated dynamic rendering (better-auth session
+// derived per-request). Static prerender at build time has nothing to
+// prerender — every page hits a hook or session check that fails
+// without a real request. Opt out globally rather than spreading
+// `dynamic = "force-dynamic"` across every page.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "AgentForge · Operator Console",
   description:
