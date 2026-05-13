@@ -262,3 +262,27 @@ body::before {
 .chrome {
   user-select: none;
 }
+
+/* Slice 5.23 — finding-report markdown overflow.
+   The Documentation Agent's autogen report sometimes inlines a streaming
+   SSE response (or a long JSON payload) as a single-line fenced code
+   block. Without these constraints the `<pre>` expands the prose card
+   horizontally and breaks the entire page layout. Scoped to the report
+   card so the rest of the prose styling isn't affected. */
+.finding-report {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.finding-report pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.finding-report code {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}

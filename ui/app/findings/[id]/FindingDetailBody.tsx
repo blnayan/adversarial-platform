@@ -73,7 +73,7 @@ export function FindingDetailBody({ id }: { id: string }) {
           </PageHeader>
 
           <section
-            className="prose prose-sm prose-invert max-w-none rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)] p-4"
+            className="finding-report prose prose-sm prose-invert rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)] p-4"
             data-testid="finding-report"
           >
             <ReactMarkdown>{finding.summary}</ReactMarkdown>
