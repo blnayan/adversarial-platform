@@ -6,7 +6,7 @@
 // file.
 export const dynamic = "force-dynamic";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { signIn } from "@/lib/auth-client";
@@ -26,7 +26,6 @@ export default function LoginPage() {
 }
 
 function LoginBody() {
-  const router = useRouter();
   const search = useSearchParams();
   const next = search.get("next") || "/";
 
@@ -53,7 +52,11 @@ function LoginBody() {
         setError(result.error.message ?? "Sign-in failed.");
         return;
       }
-      router.push(next);
+      // Hard navigation so the session cookie set by signIn.email() is
+      // attached to the next request — soft router.push races with the
+      // Set-Cookie and the edge middleware sometimes redirects back here.
+      window.location.assign(next);
+      return;
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Sign-in failed unexpectedly.",
