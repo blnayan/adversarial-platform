@@ -2,7 +2,8 @@ import "./globals.css";
 import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
-import { DemoBanner } from "@/components/Banner";
+
+import { IdentityStrip } from "@/components/IdentityStrip";
 import { QueryProvider } from "@/components/QueryProvider";
 
 const dmSans = DM_Sans({
@@ -35,7 +36,6 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-[var(--bg-base)] text-[var(--bone)]">
         <QueryProvider>
-          <DemoBanner />
           <TopBar />
           <main className="mx-auto max-w-[1280px] px-6 py-8">{children}</main>
         </QueryProvider>
@@ -66,7 +66,8 @@ function TopBar() {
           <NavLink href="/operations" label="Operations" />
           <NavLink href="/targets" label="Targets" />
         </nav>
-        <div className="flex items-center gap-2 chrome">
+        <div className="flex items-center gap-3 chrome">
+          <IdentityStrip />
           <span className="indicator-live" aria-hidden />
           <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--phosphor)]">
             live

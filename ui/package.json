@@ -13,6 +13,7 @@
     "build": "next build",
     "start": "next start --port 4001",
     "typecheck": "tsc --noEmit",
+    "seed:admin": "node --env-file=.env.local --import=tsx scripts/seed-admin.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -39,6 +40,7 @@
     "drizzle-kit": "^0.31.10",
     "jsdom": "^25.0.0",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0"
   }
