@@ -94,6 +94,17 @@ export async function documentFinding(
     );
   }
 
+  // Idempotency: if a finding already exists for this verdictId, return it
+  // verbatim rather than inserting a duplicate. Slice 5.24's auto-trigger
+  // (and any retry of POST /findings/document) relies on this to keep the
+  // operator queue clean.
+  const [existing] = await db
+    .select()
+    .from(findings)
+    .where(eq(findings.verdictId, opts.verdictId))
+    .limit(1);
+  if (existing) return existing;
+
   const [run] = await db
     .select()
     .from(runs)

@@ -9,6 +9,7 @@ import {
   type Run,
 } from "../db/schema.js";
 import { AttackSpec, type AttackSpec as AttackSpecT } from "./attackSpec.js";
+import { autoDocOnSuccess } from "./documentation/autoDoc.js";
 import { judgeRun } from "./judge/index.js";
 import { eventBus } from "./observability/eventBus.js";
 import {
@@ -186,6 +187,12 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
           verdictId: latestVerdict.id,
           classification: latestVerdict.classification,
         });
+        // Slice 5.24: auto-file a finding when the verdict is a confirmed
+        // success and DOCUMENTATION_MODEL is set. The hook is env-gated,
+        // idempotent, and failure-isolated — see autoDocOnSuccess.
+        if (latestVerdict.classification === "success") {
+          await autoDocOnSuccess(latestVerdict.id);
+        }
       }
     } catch (err) {
       console.warn(
