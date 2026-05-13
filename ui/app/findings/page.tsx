@@ -1,5 +1,10 @@
 "use client";
 
+// This page uses useSearchParams(); Next 15 prerender complains unless
+// we opt out of static generation. The whole app is auth-gated dynamic
+// rendering anyway.
+export const dynamic = "force-dynamic";
+
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
