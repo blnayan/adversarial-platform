@@ -68,6 +68,10 @@ async function proxy(req: Request, ctx: RouteContext): Promise<Response> {
   out.set("x-operator-id", operatorId);
   out.set("x-operator-email", operatorEmail);
   out.set("x-operator-name", operatorName);
+  // Slice 5.28 — single-admin model from slice 5.26: every authenticated
+  // operator is an admin. When a real users.role column lands, derive
+  // this from `session.user.role` instead of hardcoding.
+  out.set("x-operator-role", "admin");
 
   // Body handling: GET/HEAD have no body. For everything else forward
   // the request body as a stream so SSE (and large uploads) don't get

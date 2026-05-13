@@ -244,19 +244,21 @@ describe("approval gates", () => {
     ).rejects.toMatchObject({ code: "not_pending_review" });
   });
 
-  it("POST /findings/:id/approve round-trips a single approval", async () => {
+  it("POST /findings/:id/approve round-trips a single approval (identity from headers)", async () => {
     const finding = await seedPendingFinding("high");
     const res = await app.inject({
       method: "POST",
       url: `/findings/${finding.id}/approve`,
-      payload: {
-        approverId: "reviewer-alice",
-        approverRole: "reviewer",
+      headers: {
+        "x-operator-email": "alice@example.com",
+        "x-operator-role": "admin",
       },
+      payload: { decision: "approve" },
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.finding.status).toBe("open");
     expect(body.approvalCount).toBe(1);
+    expect(body.approval.approverId).toBe("alice@example.com");
   });
 });

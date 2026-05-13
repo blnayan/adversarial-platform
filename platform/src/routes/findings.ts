@@ -185,12 +185,17 @@ export async function registerFindingRoutes(app: FastifyInstance) {
     return { findings: rows };
   });
 
+  // Slice 5.28 — identity comes from headers, not the body. The UI's
+  // server-side Route Handler attaches X-Operator-Email + X-Operator-Role
+  // after verifying the better-auth session; the body's role on writes
+  // is "what to do," never "who I am." We also drop the body-side
+  // approverId / approverRole — any such fields in the payload are
+  // silently ignored (z.object without .strict() will drop them).
   const ApproveBody = z.object({
-    approverId: z.string().min(1).max(120),
-    approverRole: z.enum(["reviewer", "admin"]),
     decision: z.enum(["approve", "reject"]).default("approve"),
     comment: z.string().max(2000).optional(),
   });
+  const OperatorRole = z.enum(["reviewer", "admin"]);
 
   app.post("/findings/:id/approve", async (request, reply) => {
     const params = IdParam.safeParse(request.params);
@@ -206,11 +211,35 @@ export async function registerFindingRoutes(app: FastifyInstance) {
         .send({ error: "validation_failed", details: body.error.flatten() });
     }
 
+    // Server-verified operator identity. The UI proxy already attached
+    // these after a better-auth session check; the shared-secret gate
+    // (slice 5.27) already proved the request came from our UI. This
+    // adds the third leg: who, specifically, is acting.
+    const emailHeader = request.headers["x-operator-email"];
+    const approverId =
+      typeof emailHeader === "string" ? emailHeader.trim() : "";
+    if (!approverId) {
+      return reply.status(401).send({ error: "unauthorized" });
+    }
+    const roleHeader = request.headers["x-operator-role"];
+    // Default to admin when absent — single-admin model from slice 5.26.
+    // When multi-user lands, derive from a users.role column instead.
+    const roleRaw =
+      typeof roleHeader === "string" && roleHeader.length > 0
+        ? roleHeader
+        : "admin";
+    const roleParse = OperatorRole.safeParse(roleRaw);
+    if (!roleParse.success) {
+      return reply
+        .status(400)
+        .send({ error: "validation_failed", details: roleParse.error.flatten() });
+    }
+
     try {
       const result = await approveFinding({
         findingId: params.data.id,
-        approverId: body.data.approverId,
-        approverRole: body.data.approverRole,
+        approverId,
+        approverRole: roleParse.data,
         decision: body.data.decision,
         ...(body.data.comment ? { comment: body.data.comment } : {}),
       });

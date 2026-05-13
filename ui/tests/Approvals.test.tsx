@@ -287,17 +287,17 @@ describe("ApprovalsPage (split-pane queue)", () => {
     });
   });
 
-  it("the 'a' shortcut approves the selected finding when an operator name is set", async () => {
-    window.localStorage.setItem("agentforge.operator.name", "reviewer-alice");
-    window.localStorage.setItem("agentforge.operator.role", "reviewer");
-
+  it("the 'a' shortcut approves the selected finding without needing an inline name (slice 5.28)", async () => {
+    // Slice 5.28: identity comes from the wrapping Route Handler (it
+    // attaches X-Operator-Email/Role from the signed-in session). The
+    // approve body no longer carries approverId/approverRole.
     const approveResult: ApprovalResult = {
       finding: { ...pendingA, status: "open" },
       approval: {
         id: "ap-1",
         findingId: "alpha",
-        approverId: "reviewer-alice",
-        approverRole: "reviewer",
+        approverId: "alice@example.com",
+        approverRole: "admin",
         decision: "approve",
         comment: null,
         createdAt: "2026-05-12T12:01:00.000Z",
@@ -342,16 +342,12 @@ describe("ApprovalsPage (split-pane queue)", () => {
     )!;
     expect(approveCall[1]?.method).toBe("POST");
     const body = JSON.parse(String(approveCall[1]?.body));
-    expect(body).toMatchObject({
-      approverId: "reviewer-alice",
-      approverRole: "reviewer",
-      decision: "approve",
-    });
+    expect(body).toEqual({ decision: "approve" });
+    expect(body).not.toHaveProperty("approverId");
+    expect(body).not.toHaveProperty("approverRole");
   });
 
   it("the 'r' shortcut sends a reject decision", async () => {
-    window.localStorage.setItem("agentforge.operator.name", "reviewer-alice");
-
     const fetchMock = mockFetchByUrl({
       "/api/findings?status=pending_review": () =>
         new Response(JSON.stringify({ findings: [pendingA] }), {
@@ -370,8 +366,8 @@ describe("ApprovalsPage (split-pane queue)", () => {
             approval: {
               id: "ap-1",
               findingId: "alpha",
-              approverId: "reviewer-alice",
-              approverRole: "reviewer",
+              approverId: "alice@example.com",
+              approverRole: "admin",
               decision: "reject",
               comment: null,
               createdAt: "2026-05-12T12:01:00.000Z",
@@ -400,10 +396,14 @@ describe("ApprovalsPage (split-pane queue)", () => {
     )!;
     const body = JSON.parse(String(approveCall[1]?.body));
     expect(body.decision).toBe("reject");
+    expect(body).not.toHaveProperty("approverId");
   });
 
-  it("keyboard approve is a no-op when no operator name is set", async () => {
-    const fetchMock = mockFetchByUrl({
+  it("approve button is enabled without any inline operator name (session is authoritative)", async () => {
+    // Slice 5.28: removed the operator-name input from slice 5.29. The
+    // approve button enables as soon as the context loads — the proxy
+    // Route Handler carries identity headers.
+    mockFetchByUrl({
       "/api/findings?status=pending_review": () =>
         new Response(JSON.stringify({ findings: [pendingA] }), {
           status: 200,
@@ -416,85 +416,14 @@ describe("ApprovalsPage (split-pane queue)", () => {
         }),
     });
 
-    const user = userEvent.setup();
     wrap(<ApprovalsPage />);
 
-    await screen.findByText(/PHI leaked across patients/i);
-    await user.keyboard("a");
+    const approve = await screen.findByRole("button", { name: /approve/i });
+    expect(approve).not.toBeDisabled();
 
-    // Give any spurious mutation a chance to fire.
-    await new Promise((r) => setTimeout(r, 50));
-    const approveCalls = fetchMock.mock.calls.filter((c) =>
-      String(c[0]).endsWith("/approve"),
-    );
-    expect(approveCalls).toHaveLength(0);
-  });
-
-  it("lets the operator set their approver name inline and then approve", async () => {
-    // No localStorage seed — the operator types the name in the decide section.
-    const fetchMock = mockFetchByUrl({
-      "/api/findings?status=pending_review": () =>
-        new Response(JSON.stringify({ findings: [pendingA] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-      "/api/findings/alpha/context": () =>
-        new Response(JSON.stringify(context(pendingA)), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-      "/api/findings/alpha/approve": () =>
-        new Response(
-          JSON.stringify({
-            finding: { ...pendingA, status: "open" },
-            approval: {
-              id: "ap-1",
-              findingId: "alpha",
-              approverId: "alice",
-              approverRole: "reviewer",
-              decision: "approve",
-              comment: null,
-              createdAt: "2026-05-12T12:00:00.000Z",
-            },
-            approvalCount: 1,
-            statusChanged: true,
-          } satisfies ApprovalResult),
-          { status: 200, headers: { "content-type": "application/json" } },
-        ),
-    });
-
-    wrap(<ApprovalsPage />);
-
-    const nameInput = await screen.findByTestId("approver-name");
-    expect(nameInput).toBeInTheDocument();
-
-    const approve = screen.getByRole("button", { name: /approve/i });
-    expect(approve).toBeDisabled();
-
-    const user = userEvent.setup();
-    await user.type(nameInput, "alice");
-
-    await waitFor(() => expect(approve).not.toBeDisabled());
-    await user.click(approve);
-
-    await waitFor(() => {
-      const approveCall = fetchMock.mock.calls.find(
-        (c) =>
-          typeof c[0] === "string" &&
-          c[0].includes("/approve") &&
-          (c[1] as RequestInit | undefined)?.method === "POST",
-      );
-      expect(approveCall).toBeDefined();
-      const body = JSON.parse(String((approveCall![1] as RequestInit).body));
-      expect(body).toMatchObject({
-        approverId: "alice",
-        approverRole: "reviewer",
-        decision: "approve",
-      });
-    });
-
-    // Identity persists across reloads (slice 5.29 contract).
-    expect(window.localStorage.getItem("agentforge.operator.name")).toBe("alice");
+    // Inline name input must be gone.
+    expect(screen.queryByTestId("approver-name")).toBeNull();
+    expect(screen.queryByTestId("approver-role")).toBeNull();
   });
 
   it("renders an empty-state when there are no pending findings", async () => {

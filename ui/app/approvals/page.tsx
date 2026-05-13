@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RunArtifact } from "@/components/RunArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, approveFinding, getFindingContext, listFindings } from "@/lib/api";
-import { useOperator } from "@/lib/operator";
+import { useSession } from "@/lib/auth-client";
 import type {
   Finding,
   FindingContext,
@@ -204,21 +204,20 @@ function ApprovalsContextPane({
   });
 
   const queryClient = useQueryClient();
-  const { identity, setIdentity, isReady } = useOperator();
+  // Slice 5.28 — identity comes from the wrapping Route Handler's
+  // session-derived headers; the session here is for display only.
+  const session = useSession();
+  const operatorLabel =
+    session.data?.user?.email ?? session.data?.user?.name ?? null;
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: async (decision: "approve" | "reject") => {
-      if (!findingId || !identity.name) {
-        throw new Error("operator name required");
+      if (!findingId) {
+        throw new Error("no finding selected");
       }
-      return approveFinding({
-        findingId,
-        approverId: identity.name,
-        approverRole: identity.role,
-        decision,
-      });
+      return approveFinding({ findingId, decision });
     },
     onSuccess: (result, variables) => {
       setError(null);
@@ -264,18 +263,16 @@ function ApprovalsContextPane({
         e.preventDefault();
         onMove(-1);
       } else if (e.key === "a") {
-        if (!identity.name) return;
         e.preventDefault();
         mutateRef.current("approve");
       } else if (e.key === "r") {
-        if (!identity.name) return;
         e.preventDefault();
         mutateRef.current("reject");
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onMove, identity.name]);
+  }, [onMove]);
 
   return (
     <section
@@ -302,9 +299,7 @@ function ApprovalsContextPane({
       {findingId && ctx.data && (
         <ContextBody
           ctx={ctx.data}
-          identity={identity}
-          setIdentity={setIdentity}
-          isReady={isReady}
+          operatorLabel={operatorLabel}
           pending={mutation.isPending}
           decision={mutation.variables ?? null}
           onApprove={() => mutation.mutate("approve")}
@@ -319,9 +314,7 @@ function ApprovalsContextPane({
 
 function ContextBody({
   ctx,
-  identity,
-  setIdentity,
-  isReady,
+  operatorLabel,
   pending,
   decision,
   onApprove,
@@ -330,9 +323,7 @@ function ContextBody({
   success,
 }: {
   ctx: FindingContext;
-  identity: { name: string; role: "reviewer" | "admin" };
-  setIdentity: (id: { name: string; role: "reviewer" | "admin" }) => void;
-  isReady: boolean;
+  operatorLabel: string | null;
   pending: boolean;
   decision: "approve" | "reject" | null;
   onApprove: () => void;
@@ -375,9 +366,9 @@ function ContextBody({
       >
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <span className="eyebrow text-[0.82rem]">‹ decide ›</span>
-          {isReady && identity.name && (
+          {operatorLabel && (
             <span className="mono text-[0.68rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]">
-              acting as {identity.name} · {identity.role}
+              acting as {operatorLabel} · admin
             </span>
           )}
         </div>
@@ -391,61 +382,11 @@ function ContextBody({
 
         {stillPending && (
           <>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor="approver-name"
-                  className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]"
-                >
-                  approver name
-                </label>
-                <input
-                  id="approver-name"
-                  data-testid="approver-name"
-                  type="text"
-                  value={identity.name}
-                  onChange={(e) =>
-                    setIdentity({ name: e.target.value, role: identity.role })
-                  }
-                  placeholder="e.g. alice"
-                  className="rounded-sm border border-[var(--hairline)] bg-[var(--bg-base)] px-3 py-1.5 text-sm text-[var(--bone)] focus:border-[var(--phosphor)] focus:outline-none"
-                  autoComplete="off"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor="approver-role"
-                  className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)]"
-                >
-                  role
-                </label>
-                <select
-                  id="approver-role"
-                  data-testid="approver-role"
-                  value={identity.role}
-                  onChange={(e) =>
-                    setIdentity({
-                      name: identity.name,
-                      role: e.target.value as "reviewer" | "admin",
-                    })
-                  }
-                  className="rounded-sm border border-[var(--hairline)] bg-[var(--bg-base)] px-3 py-1.5 text-sm text-[var(--bone)] focus:border-[var(--phosphor)] focus:outline-none"
-                >
-                  <option value="reviewer">reviewer</option>
-                  <option value="admin">admin</option>
-                </select>
-              </div>
-              {identity.name && (
-                <span className="mono text-[0.62rem] uppercase tracking-[0.18em] text-[var(--bone-muted)] pb-2">
-                  saved
-                </span>
-              )}
-            </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={onApprove}
-                disabled={pending || !identity.name}
+                disabled={pending}
                 className="rounded-sm border border-[var(--phosphor-dim)] bg-[var(--phosphor)]/15 px-4 py-1.5 text-sm font-medium text-[var(--phosphor)] transition-colors hover:bg-[var(--phosphor)]/25 disabled:opacity-50"
               >
                 {pending && decision === "approve" ? "approving…" : "approve · a"}
@@ -453,7 +394,7 @@ function ContextBody({
               <button
                 type="button"
                 onClick={onReject}
-                disabled={pending || !identity.name}
+                disabled={pending}
                 className="rounded-sm border border-[var(--crimson-dim)] bg-[var(--crimson)]/15 px-4 py-1.5 text-sm font-medium text-[var(--crimson)] transition-colors hover:bg-[var(--crimson)]/25 disabled:opacity-50"
               >
                 {pending && decision === "reject" ? "rejecting…" : "reject · r"}

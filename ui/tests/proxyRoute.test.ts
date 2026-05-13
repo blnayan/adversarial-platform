@@ -81,6 +81,9 @@ describe("UI /api/[...path] proxy Route Handler (slice 5.27)", () => {
     expect(sentHeaders.get("x-operator-id")).toBe("user-abc");
     expect(sentHeaders.get("x-operator-email")).toBe("alice@example.com");
     expect(sentHeaders.get("x-operator-name")).toBe("Alice Operator");
+    // Slice 5.28 — single-admin model: every authenticated operator is
+    // an admin until a future users.role column lands.
+    expect(sentHeaders.get("x-operator-role")).toBe("admin");
   });
 
   it("forwards POST body intact", async () => {

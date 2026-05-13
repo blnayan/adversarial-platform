@@ -211,10 +211,13 @@ export async function getFinding(id: string): Promise<Finding> {
   return request<Finding>(`/api/findings/${encodeURIComponent(id)}`);
 }
 
+// Slice 5.28 — identity is no longer caller-supplied. The proxy Route
+// Handler (`ui/app/api/[...path]/route.ts`) attaches X-Operator-Email
+// + X-Operator-Role from the verified better-auth session; the platform
+// reads those headers as the authoritative approver. The body only
+// carries the decision + optional comment.
 export interface ApproveInput {
   findingId: string;
-  approverId: string;
-  approverRole: "reviewer" | "admin";
   decision: "approve" | "reject";
   comment?: string;
 }
@@ -254,8 +257,6 @@ export async function approveFinding(input: ApproveInput): Promise<ApprovalResul
   return request<ApprovalResult>(`/api/findings/${encodeURIComponent(input.findingId)}/approve`, {
     method: "POST",
     body: JSON.stringify({
-      approverId: input.approverId,
-      approverRole: input.approverRole,
       decision: input.decision,
       ...(input.comment ? { comment: input.comment } : {}),
     }),
