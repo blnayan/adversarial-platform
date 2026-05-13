@@ -9,6 +9,7 @@ import {
   type Run,
 } from "../db/schema.js";
 import { AttackSpec, type AttackSpec as AttackSpecT } from "./attackSpec.js";
+import { checkCampaignCompletion } from "./campaign/checkCampaignCompletion.js";
 import { autoDocOnSuccess } from "./documentation/autoDoc.js";
 import { judgeRun } from "./judge/index.js";
 import { eventBus } from "./observability/eventBus.js";
@@ -204,6 +205,17 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
       campaignId: params.campaignId,
       status: (final ?? updated).status,
     });
+
+    // Slice 5.25: once the queue for this campaign drains (all runs in a
+    // terminal status), flip the campaign to 'completed'. Race-safe via the
+    // service's guarded UPDATE; failures here must not poison the run.
+    try {
+      await checkCampaignCompletion(params.campaignId);
+    } catch (err) {
+      console.warn(
+        `[executor] checkCampaignCompletion failed for ${params.campaignId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
 
     return final ?? updated;
   } catch (err) {
