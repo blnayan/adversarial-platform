@@ -10,7 +10,8 @@
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "dev": "tsx --watch src/server.ts",
-    "start": "node dist/server.js",
+    "start": "node dist/db/migrate.js && node dist/server.js",
+    "start:worker": "node dist/scripts/worker.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",

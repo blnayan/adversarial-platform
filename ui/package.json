@@ -12,8 +12,10 @@
     "dev": "next dev --port 4001",
     "build": "next build",
     "start": "next start --port 4001",
+    "start:prod": "node --env-file-if-exists=.env.local --import=tsx scripts/migrate-auth.ts && node --env-file-if-exists=.env.local --import=tsx scripts/seed-admin.ts && next start --port ${PORT:-4001} --hostname 0.0.0.0",
+    "migrate:auth": "node --env-file-if-exists=.env.local --import=tsx scripts/migrate-auth.ts",
     "typecheck": "tsc --noEmit",
-    "seed:admin": "node --env-file=.env.local --import=tsx scripts/seed-admin.ts",
+    "seed:admin": "node --env-file-if-exists=.env.local --import=tsx scripts/seed-admin.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -23,6 +25,7 @@
     "drizzle-orm": "^0.45.2",
     "next": "^15.0.0",
     "postgres": "^3.4.9",
+    "tsx": "^4.21.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^9.0.0"
@@ -40,7 +43,6 @@
     "drizzle-kit": "^0.31.10",
     "jsdom": "^25.0.0",
     "tailwindcss": "^4.0.0",
-    "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0"
   }

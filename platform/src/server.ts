@@ -59,11 +59,14 @@ async function main() {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
   try {
-    // Slice 5.27 — bind to loopback only. The UI talks to the platform
-    // through a server-side Route Handler that injects the shared secret,
-    // so there's no reason to expose Fastify on the LAN. The BullMQ
-    // worker speaks to Redis directly, not to Fastify, so this is safe.
-    await app.listen({ port: config.PORT, host: "127.0.0.1" });
+    // Slice 5.27 — bind to loopback by default so the platform isn't
+    // exposed on the LAN; the UI proxies through a server-side Route
+    // Handler that injects the shared secret. On Railway / other cloud
+    // hosts the gateway needs the process to bind to 0.0.0.0, so the
+    // host is overridable via env. Slice 5.27's shared-secret gate +
+    // slice 5.28's verified-identity gate close the trust gap that
+    // loopback-only would have covered.
+    await app.listen({ port: config.PORT, host: config.BIND_HOST });
   } catch (err) {
     app.log.error({ err }, "server failed to start");
     process.exit(1);
