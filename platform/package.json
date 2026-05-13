@@ -10,7 +10,7 @@
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "dev": "tsx --watch src/server.ts",
-    "start": "tsx src/db/migrate.ts && tsx src/server.ts",
+    "start": "tsx src/db/migrate.ts && tsx src/scripts/entry.ts",
     "start:worker": "tsx src/scripts/worker.ts",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",

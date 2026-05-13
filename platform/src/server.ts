@@ -41,7 +41,7 @@ export async function buildServer() {
   return app;
 }
 
-async function main() {
+export async function main() {
   const app = await buildServer();
 
   const shutdown = async (signal: string) => {
