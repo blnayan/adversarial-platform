@@ -101,6 +101,15 @@ function deriveDecisionFields(result: ScheduleResult): {
       attackCaseCount: result.attackCaseIds.length,
     };
   }
+  if (result.action === "already_scheduled") {
+    return {
+      topCellCategory: result.topCell.category,
+      topCellSurface: result.topCell.surface,
+      topCellStatus: result.topCell.status,
+      campaignId: result.existingCampaignId,
+      attackCaseCount: null,
+    };
+  }
   // scheduled
   return {
     topCellCategory: result.topCell.category,
@@ -177,6 +186,24 @@ export async function runOrchestratorTick(): Promise<OrchestratorDecisionRow[]> 
         continue;
       }
       throw err;
+    }
+
+    // The scheduler self-writes a decision row for the `scheduled` and
+    // `already_scheduled` paths so dedup keeps working when callers
+    // invoke scheduleNextCampaign outside the tick. Fetch by decisionId
+    // instead of double-inserting; for the other paths the tick is the
+    // sole writer.
+    if (
+      result.action === "scheduled" ||
+      result.action === "already_scheduled"
+    ) {
+      const [row] = await db
+        .select()
+        .from(orchestratorDecisions)
+        .where(eq(orchestratorDecisions.id, result.decisionId))
+        .limit(1);
+      if (row) inserted.push(row);
+      continue;
     }
 
     const fields = deriveDecisionFields(result);

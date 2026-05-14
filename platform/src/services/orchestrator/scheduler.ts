@@ -1,9 +1,10 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   attackCases,
   campaigns,
   llmCalls,
+  orchestratorDecisions,
   runs,
 } from "../../db/schema.js";
 import type { Surface } from "../../lib/coverage.js";
@@ -81,10 +82,20 @@ export type ScheduleResult =
       planId?: string;
       plannedAttackCaseIds?: string[];
       plannerError?: { code: string; message: string };
+      /** Audit-row id written inside scheduler; signals the tick handler
+       *  not to double-insert. */
+      decisionId: string;
     }
   | {
       action: "idle";
       reason: string;
+    }
+  | {
+      action: "already_scheduled";
+      topCell: CoverageCell;
+      existingCampaignId: string;
+      reason: string;
+      decisionId: string;
     };
 
 // Duplicate of services/coverage/buildMatrix.ts surfaceFromSpec — kept local
@@ -170,6 +181,58 @@ export async function scheduleNextCampaign(
       topCell,
       attackCaseIds: matching,
       reason: top.reason,
+    };
+  }
+
+  // Dedup: refuse to create a duplicate campaign while the previously-
+  // scheduled one for this (target, version, category, surface) is still
+  // queued or running. Without this guard, a 24-hour orchestrator tick
+  // would happily stack a new identical campaign every cycle because the
+  // matrix doesn't advance until the queue actually runs. The audit log
+  // still records the tick — operators can see "skipped because cmp_xxx
+  // is already active" instead of finding nothing.
+  const [existing] = await db
+    .select({
+      campaignId: orchestratorDecisions.campaignId,
+      status: campaigns.status,
+    })
+    .from(orchestratorDecisions)
+    .innerJoin(campaigns, eq(orchestratorDecisions.campaignId, campaigns.id))
+    .where(
+      and(
+        eq(orchestratorDecisions.targetId, matrix.targetId),
+        eq(orchestratorDecisions.targetVersion, opts.targetVersion),
+        eq(orchestratorDecisions.topCellCategory, topCell.category),
+        eq(orchestratorDecisions.topCellSurface, topCell.surface),
+        eq(orchestratorDecisions.decision, "scheduled"),
+        inArray(campaigns.status, ["queued", "running"]),
+      ),
+    )
+    .orderBy(desc(orchestratorDecisions.createdAt))
+    .limit(1);
+
+  if (existing?.campaignId) {
+    const reason = `campaign ${existing.campaignId} already scheduled for ${topCell.category}/${topCell.surface} at ${opts.targetVersion} (status=${existing.status})`;
+    const [decision] = await db
+      .insert(orchestratorDecisions)
+      .values({
+        targetId: matrix.targetId,
+        targetVersion: opts.targetVersion,
+        decision: "already_scheduled",
+        topCellCategory: topCell.category,
+        topCellSurface: topCell.surface,
+        topCellStatus: topCell.status,
+        campaignId: existing.campaignId,
+        attackCaseCount: null,
+        reason,
+      })
+      .returning();
+    return {
+      action: "already_scheduled",
+      topCell,
+      existingCampaignId: existing.campaignId,
+      reason,
+      decisionId: decision!.id,
     };
   }
 
@@ -270,12 +333,28 @@ export async function scheduleNextCampaign(
     }
   }
 
+  const [scheduledDecision] = await db
+    .insert(orchestratorDecisions)
+    .values({
+      targetId: matrix.targetId,
+      targetVersion: opts.targetVersion,
+      decision: "scheduled",
+      topCellCategory: topCell.category,
+      topCellSurface: topCell.surface,
+      topCellStatus: topCell.status,
+      campaignId: inserted.id,
+      attackCaseCount: matching.length,
+      reason: top.reason,
+    })
+    .returning();
+
   return {
     action: "scheduled",
     campaignId: inserted.id,
     topCell,
     attackCaseIds: matching,
     reason: top.reason,
+    decisionId: scheduledDecision!.id,
     ...(planId ? { planId } : {}),
     ...(plannedAttackCaseIds ? { plannedAttackCaseIds } : {}),
     ...(plannerError ? { plannerError } : {}),

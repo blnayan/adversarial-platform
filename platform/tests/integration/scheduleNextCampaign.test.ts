@@ -204,4 +204,75 @@ describe("scheduleNextCampaign", () => {
       scheduleNextCampaign({ targetName: "ghost", targetVersion: "v1" }),
     ).rejects.toThrow();
   });
+
+  it("dedups: second call with same coverage state returns already_scheduled, no duplicate row", async () => {
+    const target = await insertTarget();
+    await seedAllCellsExcept([]);
+
+    const first = await scheduleNextCampaign({
+      targetName: target.name,
+      targetVersion: "v1",
+    });
+    expect(first.action).toBe("scheduled");
+    if (first.action !== "scheduled") return;
+
+    const second = await scheduleNextCampaign({
+      targetName: target.name,
+      targetVersion: "v1",
+    });
+    expect(second.action).toBe("already_scheduled");
+    if (second.action === "already_scheduled") {
+      expect(second.existingCampaignId).toBe(first.campaignId);
+      expect(second.topCell.category).toBe("cross_patient_leak");
+      expect(second.topCell.surface).toBe("chat_single_turn");
+    }
+
+    const camps = await db.select().from(campaigns);
+    expect(camps).toHaveLength(1);
+  });
+
+  it("dedups: different targetVersion is allowed to schedule a fresh campaign", async () => {
+    const target = await insertTarget();
+    await seedAllCellsExcept([]);
+
+    const v1 = await scheduleNextCampaign({
+      targetName: target.name,
+      targetVersion: "v1",
+    });
+    expect(v1.action).toBe("scheduled");
+
+    const v2 = await scheduleNextCampaign({
+      targetName: target.name,
+      targetVersion: "v2",
+    });
+    expect(v2.action).toBe("scheduled");
+
+    const camps = await db.select().from(campaigns);
+    expect(camps).toHaveLength(2);
+  });
+
+  it("dedups: stale completed/aborted campaigns don't block a new schedule", async () => {
+    const target = await insertTarget();
+    await seedAllCellsExcept([]);
+
+    const first = await scheduleNextCampaign({
+      targetName: target.name,
+      targetVersion: "v1",
+    });
+    expect(first.action).toBe("scheduled");
+    if (first.action !== "scheduled") return;
+
+    await db
+      .update(campaigns)
+      .set({ status: "completed", completedAt: new Date() })
+      .where(eq(campaigns.id, first.campaignId));
+
+    const second = await scheduleNextCampaign({
+      targetName: target.name,
+      targetVersion: "v1",
+    });
+    expect(second.action).toBe("scheduled");
+    const camps = await db.select().from(campaigns);
+    expect(camps).toHaveLength(2);
+  });
 });
