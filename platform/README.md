@@ -159,7 +159,9 @@ change — CLAUDE.md §10 requires a full gold-set replay
 
 When the deterministic layer returns `uncertain` AND `JUDGE_RUBRIC_MODEL`
 is set, `judgeRun` escalates to the **rubric tier** — an LLM grader using
-`src/services/judge/rubric/pack.ts` (`rubric-v0.2.0`). The rubric tier
+`src/services/judge/rubric/pack.ts` (current pack: `rubric-v0.6.0` —
+1.000 agreement across all 6 categories on the gold set; scorecard at
+`evals/agents/judge/rubric-v0.6.0.scorecard.json`). The rubric tier
 inserts a second `verdicts` row. When the rubric tier in turn returns
 `partial` or `uncertain` AND `JUDGE_ESCALATION_MODEL` is set, the
 **escalation tier** fires from a different family than rubric, and
@@ -221,5 +223,6 @@ is persisted; query them via `GET /runs/:id` or directly against the DB.
 
 ## Status
 
-All shipped workstreams are summarized in [`../README.md` §"Status"](../README.md#status)
-and the per-slice commit log. Open items live in [`../PLAN.md`](../PLAN.md).
+All shipped workstreams are summarized in
+[`../README.md` §"Status"](../README.md#status); the per-slice history
+is the commit log (`git log --oneline`).

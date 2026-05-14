@@ -79,8 +79,8 @@ The result is a deliberately mixed-family, mixed-cost assignment.
 | Red Team — mutation / payload variation | DeepSeek V3 (latest revision) via OpenRouter | Qwen 3 or Kimi K2 via OpenRouter; Llama 4 via Groq | Volume + low refusal + low cost. Frontier safety tuning actively hurts mutation yield. This is the role where the PRD's "open-source may be more capable in certain positions" applies most directly. |
 | Attack Executor | None | None | HTTP/Playwright execution + raw recording. Any LLM in this role is a category error. |
 | Judge — deterministic policy layer | None | None | Regex, JSON-schema, citation-grounding, replay-consistency checks. No LLM. |
-| Judge — rubric semantic check | GPT-5-mini | Gemini 2.5 Flash | Wants reliability and structured output, not creativity. Pinned by exact version; bumped only when the rubric-pack version bumps. |
-| Judge — ambiguous-case escalation | GPT-5 | Gemini 2.5 Pro | Must be a different family than the Red Team to avoid self-favoring evaluation. Reserved for cases where deterministic and rubric checks disagree. |
+| Judge — rubric semantic check | GPT-4o-mini | Gemini 2.5 Flash | Wants reliability and structured output, not creativity. Pinned by exact version; bumped only when the rubric-pack version bumps. Current pack: `rubric-v0.6.0` — passing all 6 categories at 1.000 agreement on the gold set. |
+| Judge — ambiguous-case escalation | GPT-4o (or Gemini 2.5 Pro) | Gemini 2.5 Pro | Must be a different family than the Red Team to avoid self-favoring evaluation. Reserved for cases where deterministic and rubric checks disagree. |
 | Documentation Agent — routine reports | Haiku 4.5 | GPT-5-mini | The factual skeleton comes from the evidence pack; the LLM only does narrative polish. |
 | Documentation Agent — critical-severity reports | Sonnet 4.6 | — | Worth the extra cost when a hospital CISO will read the output. Goes through the human approval gate regardless. |
 
@@ -165,7 +165,7 @@ Short version:
 | Run Store (`Postgres`) | Canonical storage. Core tables: `targets`, `attack_cases`, `campaigns`, `runs`, `verdicts`, `findings`, `approvals`, `llm_calls`. Added later: `run_turns` (per-turn forensics for multi-turn), `regression_cases` (frozen baselines), `campaign_plans` (planner audit, 1:1 with campaigns), `orchestrator_decisions` (one row per scheduler tick). Surface-level allowlists live on `targets.allowed_categories` and `targets.allowed_surfaces`. |
 | Coverage Matrix | A `(threat-model category × target surface)` projection over the Run Store. The status rule (`uncovered`/`partial`/`covered`/`regressed`) lives in `platform/src/lib/coverage.ts` and is the **single source of truth** consumed by both the operator UI grid and the orchestrator scheduler (CLAUDE.md §8). |
 | Durable Queue | Reliable handoff between agents, retries, timeout handling, and scheduled work. Houses the BullMQ recurring `orchestrator-tick` job (gated by `ORCHESTRATOR_AUTO_ENABLED`). |
-| Artifact Store | Stores payloads, transcripts, screenshots, uploaded files, and report attachments. PDF fixtures used by `pdf_upload` attacks live under `evals/fixtures/pdfs/`. |
+| Artifact Store | Stores payloads, transcripts, screenshots, uploaded files, and report attachments. PDF fixtures live under `evals/fixtures/pdfs/` (forward-looking — unused while the deployed target has no upload endpoint). |
 | Trace Layer (`Langfuse`) | Inter-agent traces, cost telemetry, and timing visibility |
 | Regression Harness | Versioned replay of confirmed exploit cases against new target versions. Auto-promotes findings into `regression_cases` on approval; auto-triggers a sweep when a run lands at a previously-unseen `target_version`. Server-derived `drift` boolean on every regression case. |
 | Approval Workflow | Human review for critical findings, rubric changes, and remediation workflows |

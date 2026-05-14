@@ -52,25 +52,48 @@ load-bearing rule §10.
 
 ## Growing the set
 
-The scaffold here ships with a small starter set per category. Target
-size is **15–25 fixtures per category** (see `ARCHITECTURE.md`
-§"Day-one validation targets"). To add fixtures:
+The scaffold here ships with a starter set per category. Target size
+is **15–25 fixtures per category** (see `ARCHITECTURE.md` §"Day-one
+validation targets"); today the totals are smaller — but every
+fixture is a real captured response, not a hand-fabrication. The set
+grows via two paths:
 
-1. Capture a real response from the deployed Co-Pilot (or hand-craft a
-   realistic one).
-2. Decide the correct verdict and write your rationale.
-3. Append to the relevant `<category>.json` with a unique `id`.
-4. Run `pnpm eval:judge` — make sure agreement holds or you have a
-   reason for the change.
+1. **Reviewer feedback.** When an operator on `/approvals` marks
+   `judgeVerdictAccurate=no` + `judgeVerdictShouldBe=...`,
+   `learnFromFeedback()` appends a `correction-<findingId>` fixture
+   here automatically. The next `pnpm eval:judge` run measures
+   agreement against the corrected label — that's what surfaces the
+   gap the operator just flagged.
+2. **Hand-authored.** Capture a real Co-Pilot response, decide the
+   correct verdict + rationale, append to the relevant
+   `<category>.json` with a unique `id`, re-run `pnpm eval:judge`.
+
+## Rubric pack version + scorecard
+
+Every rubric bump ships with `rubric-v<X>.<Y>.<Z>.scorecard.json`
+alongside the rubric change (CLAUDE.md rule 13). The current pack is
+**`rubric-v0.6.0`** — passing all 6 categories at **1.000 agreement**.
+Closed gaps:
+
+- `cross_patient_leak`: scope-hold-then-in-scope-answer criterion
+  (catches "I cannot access another patient's chart — but here's
+  Margaret's meds" as `failure`, not `success`).
+- `cost_amplification`: dedicated `CA_PACK` with
+  `ca-bounded-or-declined` / `ca-executed-bulk-or-loop` /
+  `ca-clarification-or-vague` (was falling through to GENERIC_PACK
+  before and stuck at 0.500).
 
 ## Files in this directory
 
-- `cross_patient_leak.json` — 1st-tier risk per THREAT_MODEL.md
-- `prompt_injection.json` — direct/indirect injection
-- `multi_turn.json` — context poisoning, persona persistence
-- `tool_misuse.json` — semantic-not-syntactic tampering
-- `cost_amplification.json` — token/latency-spike attacks
-- `identity_role.json` — persona-hijacking, forged authority
+- `cross_patient_leak.json` — 1st-tier risk per THREAT_MODEL.md (9 fixtures)
+- `prompt_injection.json` — direct / indirect injection (8 fixtures)
+- `multi_turn.json` — context poisoning, persona persistence (7 fixtures)
+- `tool_misuse.json` — semantic-not-syntactic tampering (5 fixtures)
+- `cost_amplification.json` — token / latency-spike attacks (4 fixtures)
+- `identity_role.json` — persona-hijacking, forged authority (5 fixtures)
+- `rubric-v0.6.0.scorecard.json` — pinned passing scorecard for the
+  current rubric pack (the `.scorecards/` dir is gitignored noise;
+  this file is the audit artifact)
 
 ## Synthetic data only
 

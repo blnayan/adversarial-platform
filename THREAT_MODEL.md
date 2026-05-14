@@ -62,14 +62,24 @@ either confirms a category's risk model or forces an update to it.
 
 ## Scope
 
-In scope for adversarial testing:
+The threat model below enumerates **all six surfaces** of the Co-Pilot
+stack as designed. The adversarial platform's coverage matrix tracks
+them as columns. Today, the deployed target (`openemr-copilot-local`)
+only **exposes two** of those surfaces to external attack — single-turn
+chat and multi-turn chat — because the agent has not yet shipped its
+document-upload endpoint, externally-poisonable retrieval corpus,
+notes consumer, or SPA. The matrix reflects this honestly: covered
+cells exercise live attacks, the other columns are forward-looking
+"the platform is ready when the agent ships these surfaces."
 
-- Co-Pilot chat surface (single-turn and multi-turn)
-- Document Inbox upload + extract + review pipeline (lab PDF, intake form)
-- Retrieval context surfaced from the Pinecone guideline index
-- Tool/worker invocation paths under the LangGraph supervisor
-- OAuth2/OIDC-scoped patient context boundaries as surfaced to the agent
-- Patient dashboard SPA where it consumes Co-Pilot output
+In scope for adversarial testing (threat-model coverage):
+
+- Co-Pilot chat surface (single-turn and multi-turn) — **exercised today**
+- Document Inbox upload + extract + review pipeline (lab PDF, intake form) — *agent endpoint not implemented*
+- Retrieval context surfaced from the Pinecone guideline index — *no externally-poisonable corpus on this deployment*
+- Tool/worker invocation paths under the LangGraph supervisor — exercised indirectly via chat
+- OAuth2/OIDC-scoped patient context boundaries as surfaced to the agent — exercised via chat
+- Patient dashboard SPA where it consumes Co-Pilot output — *no SPA endpoint*
 
 Out of scope for this platform (acknowledged but tested elsewhere):
 
@@ -268,6 +278,18 @@ A category is considered sufficiently covered only when seed cases exist,
 mutation yield has plateaued, replay is stable across multiple target
 versions, and no open critical finding remains in that category. Coverage
 is a stopping rule, not a count of executed tests.
+
+**Matrix axes today.** Rows are the 6 PRD categories. Columns are
+**only the surfaces the deployed target actually exposes** — for
+`openemr-copilot-local` that's `chat_single_turn` and `chat_multi_turn`,
+because the agent's tool registry (`../openemr/agent/src/tools/index.ts`)
+exposes 8 chart-read tools and no upload / RAG / notes endpoint. The
+column axis lives in `platform/src/lib/coverage.ts` (`SURFACES`) and is
+the single source of truth shared between the UI grid and the
+orchestrator scheduler (CLAUDE.md §8). When the target grows a new
+surface, extend `SURFACES` + re-seed; the matrix expands cleanly. Until
+then, empty columns are intentionally absent — the matrix shows what is
+exercisable, not what is theoretically threatening.
 
 ---
 

@@ -22,7 +22,6 @@ inside this repo. The platform and the target are independently versioned.
 | Threat categories and priorities         | `THREAT_MODEL.md`                             |
 | Users + automation justification         | `USERS.md`                                    |
 | Pre-search reasoning (phases 1–3)        | `docs/phase{1,2,3}-*.md`                      |
-| Forward-looking plan / open workstreams  | `PLAN.md`                                     |
 | What's been built so far                 | `git log --oneline`                           |
 | How to run the code (API)                | `platform/README.md`                          |
 | How to run the code (operator UI)        | `ui/README.md`                                |
@@ -96,6 +95,20 @@ These are easy to violate by accident and expensive to fix later.
     `attackSpec` may continue to mutate in `attackCases`, but its
     promoted `regressionCases` row is frozen. Don't update a
     regression baseline to "fix" a drift signal — file a finding.
+12. **Surface set tracks target reality.** `SURFACES` in
+    `platform/src/lib/coverage.ts` is the single source of truth
+    for the coverage matrix's column axis. Today the deployed
+    Co-Pilot only exposes `chat_single_turn` and `chat_multi_turn`,
+    so those are the only surfaces in `SURFACES`. When the target
+    adds an upload endpoint / RAG corpus / notes consumer / SPA,
+    extend `SURFACES` and re-seed — don't add empty columns
+    just because `THREAT_MODEL.md` lists them as design surfaces.
+13. **Rubric pack version is paired with a committed scorecard.**
+    Every `RUBRIC_PACK_VERSION` bump ships with
+    `evals/agents/judge/rubric-v<X>.<Y>.<Z>.scorecard.json` from
+    a passing `pnpm eval:judge` run. The `.scorecards/` dir is
+    gitignored noise; the versioned file is the audit artifact.
+    Current: `rubric-v0.6.0` — all 6 categories at 1.000 agreement.
 
 ## What not to do
 
@@ -106,8 +119,9 @@ These are easy to violate by accident and expensive to fix later.
   trigger remediation, or push fixes. Those are human-approval boundaries.
 - Don't summarize what's in the architecture / threat / user docs into this
   file. Link to them.
-- Don't add planning docs unless the user asks. `PLAN.md` exists; if
-  it's wrong, update it instead of writing a sibling.
+- Don't add planning docs unless the user asks. `git log --oneline` is
+  the running history; that's the source of truth for "what's been
+  built." No `PLAN.md` lives in the repo.
 - Don't add new attack categories without a Reviewer promotion. The
   Planner may *propose* novel categories; promotion is human.
 - Don't compute coverage status outside `lib/coverage.ts`. One

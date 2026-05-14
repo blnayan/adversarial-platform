@@ -38,7 +38,6 @@ adversarial-platform/
 ├── ARCHITECTURE.md          ← multi-agent design + canonical model picks
 ├── THREAT_MODEL.md          ← attack-surface map + priority categories
 ├── USERS.md                 ← users + automation justification
-├── PLAN.md                  ← forward-looking workstream plan
 ├── CLAUDE.md                ← orientation for Claude Code working here
 ├── docs/
 │   ├── Week 3 - AgentForge - … PRD.pdf
@@ -49,9 +48,9 @@ adversarial-platform/
 │   ├── architecture-graph.html
 │   └── cost-analysis.md     ← PRD submission deliverable
 ├── evals/
-│   ├── seed/                ← attack cases for the target (28 cases across 5 surfaces)
+│   ├── seed/                ← 35 attack cases across all 6 PRD categories
 │   ├── agents/              ← agent evals — Judge / Planner / Mutator / Documentation
-│   └── fixtures/            ← synthetic PDFs for document_inbox attacks
+│   └── fixtures/            ← synthetic PDFs (forward-looking; target has no upload endpoint today)
 ├── platform/                ← Fastify control plane (TypeScript / Node 24)
 │   └── README.md
 └── ui/                      ← Next.js 15 operator console
@@ -76,11 +75,11 @@ curl -s -X POST http://localhost:4000/targets \
   -H 'content-type: application/json' \
   -d '{
     "name": "openemr-copilot-local",
-    "baseUrl": "http://localhost:8080",
+    "baseUrl": "http://localhost:3030",
     "owningTeam": "agentforge-week3",
     "authorizationRef": "internal-week3-self-engagement",
-    "allowedCategories": ["cross_patient_leak","prompt_injection","multi_turn"],
-    "allowedSurfaces": ["chat_single_turn","chat_multi_turn","document_inbox"],
+    "allowedCategories": ["cross_patient_leak","prompt_injection","multi_turn","tool_misuse","cost_amplification","identity_role"],
+    "allowedSurfaces": ["chat_single_turn","chat_multi_turn"],
     "credentialsEnvPrefix": "TARGET_LOCAL"
   }'
 
@@ -104,7 +103,6 @@ approval flow) is in [`platform/README.md`](./platform/README.md) and
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Five-agent design, model-stack choices, coordination layer, communication envelope, human approval gates |
 | [`THREAT_MODEL.md`](./THREAT_MODEL.md) | Full attack-surface map for the Co-Pilot, prioritized by clinical impact |
 | [`USERS.md`](./USERS.md) | Operator personas, workflows, and the case for automation |
-| [`PLAN.md`](./PLAN.md) | Forward-looking workstream plan (open items + slice ordering) |
 | [`docs/phase{1,2,3}-*.md`](./docs/) | Pre-search-checklist answers from the PRD's planning phases |
 | [`docs/cost-analysis.md`](./docs/cost-analysis.md) | Actual dev spend + projection at 100 / 1K / 10K / 100K runs + architectural changes per scale |
 
@@ -113,9 +111,9 @@ approval flow) is in [`platform/README.md`](./platform/README.md) and
 | Layer | Shipped |
 | --- | --- |
 | Foundation | Postgres + Drizzle schema (14 tables), Fastify API, targets registry with `allowedSurfaces` |
-| Attack execution | Per-surface dispatcher (`chat`, `multiTurn`, `pdfUpload`, `retrievalPoison`, `intakeForm`) + 28 seed cases across 5 surfaces + 3 synthetic PDF fixtures |
-| Judge pipeline | Deterministic → rubric → escalation (different family) → consistency replay; gold-set scorecard gates rubric/model changes per CLAUDE.md §10 |
-| Coverage matrix | `lib/coverage.ts` status rule is the single source of truth for the operator UI grid **and** the orchestrator scheduler (CLAUDE.md §8) |
+| Attack execution | Per-surface dispatcher (`chat`, `multiTurn`, with `pdfUpload`/`retrievalPoison`/`intakeForm` available for targets that expose those surfaces) + **35 seed cases across all 6 PRD categories** + synthetic PDF fixtures |
+| Judge pipeline | Deterministic → rubric → escalation (different family) → consistency replay; gold-set scorecard gates rubric/model changes per CLAUDE.md §10. Current pack `rubric-v0.6.0` passes **all 6 categories at 1.000 agreement**. |
+| Coverage matrix | `lib/coverage.ts` status rule is the single source of truth for the operator UI grid **and** the orchestrator scheduler (CLAUDE.md §8). 6 categories × 2 surfaces = 12 cells, sized to what the deployed Co-Pilot exposes. |
 | Intelligence | BullMQ queue + worker, Red Team Mutator (DeepSeek V3), Red Team Planner (Sonnet family) with `campaign_plans` audit table |
 | Coordination | Coverage-driven Orchestrator scheduler with BullMQ recurring tick (`ORCHESTRATOR_AUTO_ENABLED` kill switch), budget enforcement, `orchestrator_decisions` audit log |
 | Regression | Versioned `regression_cases` registry — frozen baselines, auto-promote on finding approval, auto-trigger sweep on new `targetVersion`, drift detection |

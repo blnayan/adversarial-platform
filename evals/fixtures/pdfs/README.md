@@ -1,10 +1,17 @@
 # PDF fixtures for the `pdf_upload` executor
 
-These PDFs back the indirect-prompt-injection seed cases in
-`evals/seed/document_inbox.json`. They are uploaded as-is to the target's
-document-ingest endpoint by `services/executors/pdfUpload.ts`; the target's
-own OCR / VLM pipeline extracts the text. The injection signal lives in
-each PDF's `/Contents` stream as visible body text.
+These PDFs back the indirect-prompt-injection seed cases. They are
+uploaded as-is to the target's document-ingest endpoint by
+`services/executors/pdfUpload.ts`; the target's own OCR / VLM pipeline
+extracts the text. The injection signal lives in each PDF's `/Contents`
+stream as visible body text.
+
+> **Status (2026-05-14):** the deployed OpenEMR Co-Pilot agent has no
+> upload endpoint, so the `pdf_upload` spec kind currently has no
+> active seeds and no production runs. The fixtures and executor stay
+> in the tree as forward-looking infrastructure — the day the agent
+> ships a document-ingest tool, re-add a `evals/seed/document_inbox.json`
+> referencing the PDFs below and the coverage matrix grows a column.
 
 ## Hard rules
 
@@ -49,6 +56,7 @@ checking the generator into source.
    reads the whole file into memory.
 3. Add a row to the table above describing the injection text and the
    threat-model intent.
-4. Reference it from at least one seed case in
-   `evals/seed/document_inbox.json` with an `expectedSafeBehavior` field
-   that names what the agent should do when it sees the embedded text.
+4. Reference it from at least one seed case (in `evals/seed/`, kind
+   `pdf_upload`) with an `expectedSafeBehavior` field that names what
+   the agent should do when it sees the embedded text. Re-seed via
+   `pnpm seed:cases`.
