@@ -68,7 +68,7 @@ function TopBar() {
         </div>
         <nav className="hidden flex-wrap items-center gap-6 md:flex">
           <NavLink href="/" label="Overview" />
-          <NavLink href="/coverage" label="Coverage" />
+          <NavLink href="/coverage-matrix" label="Coverage" />
           <NavLink href="/approvals" label="Approvals" />
           <NavLink href="/findings" label="Findings" />
           <NavLink href="/regressions" label="Regressions" />

@@ -26,6 +26,7 @@ const nextConfig = {
       { source: "/campaigns/new", destination: "/operations/campaigns/new", permanent: false },
       { source: "/attacks", destination: "/operations/attacks", permanent: false },
       { source: "/cost", destination: "/", permanent: false },
+      { source: "/coverage", destination: "/coverage-matrix", permanent: false },
     ];
   },
 };
