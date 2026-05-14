@@ -22,11 +22,14 @@ inside this repo. The platform and the target are independently versioned.
 | Threat categories and priorities         | `THREAT_MODEL.md`                             |
 | Users + automation justification         | `USERS.md`                                    |
 | Pre-search reasoning (phases 1–3)        | `docs/phase{1,2,3}-*.md`                      |
-| Current slice / what's next              | `BUILDPLAN.md`                                |
-| What's been built so far                 | `git log --oneline` + `BUILDPLAN.md` checkboxes |
+| Forward-looking plan / open workstreams  | `PLAN.md`                                     |
+| What's been built so far                 | `git log --oneline`                           |
 | How to run the code (API)                | `platform/README.md`                          |
 | How to run the code (operator UI)        | `ui/README.md`                                |
 | Hand-authored seed attack cases          | `evals/seed/*.json`                           |
+| Coverage matrix definition + status rule | `THREAT_MODEL.md` §"Platform Coverage Strategy" + `platform/src/lib/coverage.ts` |
+| Agent eval scorecards                    | `evals/agents/<role>/`                        |
+| Regression case registry                 | `evals/regression/` + `regressionCases` table |
 
 Do **not** read `../openemr/CLAUDE.md` for guidance — those are the target's
 conventions, not ours.
@@ -74,6 +77,25 @@ These are easy to violate by accident and expensive to fix later.
    `RED_TEAM_PLANNER_MODEL`, `RED_TEAM_MUTATOR_MODEL`, `JUDGE_RUBRIC_MODEL`,
    `JUDGE_ESCALATION_MODEL`, `DOCUMENTATION_ROUTINE_MODEL`,
    `DOCUMENTATION_CRITICAL_MODEL`. Bump deliberately.
+8. **Coverage matrix is the orchestrator's input, not a vanity view.**
+   The scheduler reads cell status from
+   `db/views/coverage_matrix.sql`. A cell is `covered` only when seeds
+   exist, mutation yield has plateaued, replay is stable, AND Judge
+   agreement is at threshold. Don't game the matrix by lowering
+   thresholds to turn cells green.
+9. **Two eval tracks, two purposes.** `evals/seed/` and
+   `evals/regression/` test the target. `evals/agents/<role>/` tests
+   our own agents. Don't mix them — confusing the two is what the
+   Week 3 grader flagged.
+10. **Judge changes are gated by the gold set.** Any change to
+    `judge/rubric/`, `judge/deterministic.ts`, or any `*_MODEL` env
+    var that names a Judge model must be accompanied by a
+    `pnpm eval:judge` run whose scorecard is committed alongside the
+    change. Drops below 0.9 per category block merge.
+11. **Regression baselines are immutable snapshots.** A finding's
+    `attackSpec` may continue to mutate in `attackCases`, but its
+    promoted `regressionCases` row is frozen. Don't update a
+    regression baseline to "fix" a drift signal — file a finding.
 
 ## What not to do
 
@@ -84,8 +106,15 @@ These are easy to violate by accident and expensive to fix later.
   trigger remediation, or push fixes. Those are human-approval boundaries.
 - Don't summarize what's in the architecture / threat / user docs into this
   file. Link to them.
-- Don't add planning docs unless the user asks. `BUILDPLAN.md` exists; if
+- Don't add planning docs unless the user asks. `PLAN.md` exists; if
   it's wrong, update it instead of writing a sibling.
+- Don't add new attack categories without a Reviewer promotion. The
+  Planner may *propose* novel categories; promotion is human.
+- Don't compute coverage status outside `lib/coverage.ts`. One
+  function, one definition; the UI and the scheduler must agree
+  cell-for-cell.
+- Don't bypass the agent-eval CI gate by skipping the script. The
+  scorecard is the contract.
 
 ## Working style
 
@@ -95,8 +124,7 @@ These are easy to violate by accident and expensive to fix later.
   same path a real user or caller would — not just the happy path of the
   function it covers. Slice 1.0 (Attack Executor) was test-after as a
   documented one-time exception; from slice 1.1 forward, no exceptions.
-- Slices are small, focused, and committable on their own. Update
-  `BUILDPLAN.md` checkboxes when a slice lands.
+- Slices are small, focused, and committable on their own.
 - Use subagents for **research** (current package versions, framework
   docs) and **verification** (multi-step end-to-end smoke runs). Don't
   delegate schema / route / contract design — those decisions belong to
