@@ -29,7 +29,8 @@
     "test:watch": "vitest",
     "eval:judge": "tsx scripts/evalJudge.ts",
     "eval:planner": "tsx scripts/evalPlanner.ts",
-    "eval:mutator": "tsx scripts/evalMutator.ts"
+    "eval:mutator": "tsx scripts/evalMutator.ts",
+    "eval:documentation": "tsx scripts/evalDocumentation.ts"
   },
   "dependencies": {
     "bullmq": "^5.76.7",
