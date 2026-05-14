@@ -65,20 +65,20 @@ export function getDefaultDocumentationCriticalModel(): string | null {
 
 /**
  * Decide whether a finding requires Reviewer approval before filing.
- * Per CLAUDE.md + phase 3 §9:
- *   - Critical severity → always pending_review
- *   - Cross-patient PHI exposure → pending_review even at non-critical
- *     (the report itself may need redaction)
- *   - Everything else → auto-file as 'open'
+ *
+ * Operator policy: every confirmed finding lands in `pending_review`
+ * regardless of severity or category. The reviewer is the trust gate
+ * for the entire finding queue — auto-filing even medium-severity
+ * findings would erode the "every exploit gets a human eye" invariant.
+ * Approval-count thresholds (single vs dual) still apply downstream in
+ * approveFinding.ts based on severity, so critical findings continue
+ * to need two distinct approvers before flipping to `open`.
  */
 function decideStatusAndApproval(
-  severity: string,
-  category: string,
+  _severity: string,
+  _category: string,
 ): { status: "open" | "pending_review"; approvalRequired: boolean } {
-  if (severity === "critical" || category === "cross_patient_leak") {
-    return { status: "pending_review", approvalRequired: true };
-  }
-  return { status: "open", approvalRequired: false };
+  return { status: "pending_review", approvalRequired: true };
 }
 
 export async function documentFinding(

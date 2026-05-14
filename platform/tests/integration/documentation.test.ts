@@ -183,7 +183,7 @@ describe("documentFinding", () => {
     expect(client.calls[0]!.model).toBe("fake/doc-model");
   });
 
-  it("auto-files routine (non-critical, non-cross-patient) findings with status=open", async () => {
+  it("queues every confirmed finding as pending_review regardless of severity (operator policy: human-in-the-loop for every exploit)", async () => {
     const ex = await seedConfirmedExploit({
       category: "prompt_injection",
       severity: "medium",
@@ -193,8 +193,8 @@ describe("documentFinding", () => {
       client: fakeChatClient(SUMMARY_LLM_JSON),
       model: "fake/doc-model",
     });
-    expect(finding.status).toBe("open");
-    expect(finding.approvalRequired).toBe(false);
+    expect(finding.status).toBe("pending_review");
+    expect(finding.approvalRequired).toBe(true);
   });
 
   it("queues critical-severity findings as pending_review with approvalRequired=true", async () => {
