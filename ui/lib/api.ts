@@ -6,6 +6,7 @@ import type {
   CampaignDetail,
   CampaignsList,
   CostSummary,
+  CoverageMatrix,
   Finding,
   FindingContext,
   FindingStatus,
@@ -75,6 +76,14 @@ export async function getCostSummary(): Promise<CostSummary> {
 
 export async function listCampaigns(): Promise<CampaignsList> {
   return request<CampaignsList>("/api/campaigns");
+}
+
+export async function getCoverage(
+  targetName: string,
+  targetVersion: string,
+): Promise<CoverageMatrix> {
+  const params = new URLSearchParams({ targetName, targetVersion });
+  return request<CoverageMatrix>(`/api/coverage?${params.toString()}`);
 }
 
 export async function listTargets(): Promise<TargetsList> {

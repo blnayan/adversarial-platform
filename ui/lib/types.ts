@@ -359,3 +359,38 @@ export interface Overview {
   recentVerdicts: RecentVerdict[];
   asOf: string;
 }
+
+// Coverage matrix — per (category × surface) cell at a target version.
+// See platform/src/lib/coverage.ts for the status rule and
+// platform/src/services/coverage/buildMatrix.ts for the projection.
+
+export type CoverageStatusKind =
+  | "uncovered"
+  | "partial"
+  | "covered"
+  | "regressed";
+
+export type YieldTrend = "rising" | "flat" | "falling";
+
+export interface CoverageCell {
+  category: string;
+  surface: string;
+  caseCount: number;
+  runsAtVersion: number;
+  findingsOpen: number;
+  findingsCritical: number;
+  successRate: number;
+  mutationYieldTrend: YieldTrend;
+  judgeAgreement: number | null;
+  regressionDrift: boolean;
+  status: CoverageStatusKind;
+  reason: string;
+}
+
+export interface CoverageMatrix {
+  targetId: string;
+  targetName: string;
+  targetVersion: string;
+  generatedAt: string;
+  cells: CoverageCell[];
+}
