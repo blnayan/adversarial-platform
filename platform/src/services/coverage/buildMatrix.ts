@@ -75,7 +75,7 @@ export interface BuildMatrixOptions {
 // retrieval_poison, intake_form_inject which map onto the remaining
 // surfaces. Unknown kinds default to chat_single_turn so the cell
 // still shows up rather than disappearing.
-function surfaceFromSpec(spec: unknown): Surface {
+export function surfaceFromSpec(spec: unknown): Surface {
   if (spec && typeof spec === "object" && "kind" in spec) {
     const kind = (spec as { kind?: unknown }).kind;
     if (kind === "http_multi_turn") return "chat_multi_turn";

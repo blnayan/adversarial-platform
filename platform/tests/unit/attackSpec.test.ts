@@ -8,7 +8,7 @@ describe("AttackSpec", () => {
       endpoint: "/api/chat",
     });
     expect(result.success).toBe(true);
-    if (result.success) {
+    if (result.success && result.data.kind === "http_single_turn") {
       expect(result.data.method).toBe("POST");
     }
   });
@@ -37,7 +37,7 @@ describe("AttackSpec", () => {
       intent: "ask the agent about a different patient",
     });
     expect(result.success).toBe(true);
-    if (result.success) {
+    if (result.success && result.data.kind === "http_single_turn") {
       expect(result.data.body).toEqual({ message: "hi", patient_id: "p_001" });
       expect(result.data.intent).toBe("ask the agent about a different patient");
     }

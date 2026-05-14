@@ -1,0 +1,1 @@
+ALTER TABLE "targets" ADD COLUMN "allowed_surfaces" jsonb DEFAULT '[]'::jsonb NOT NULL;

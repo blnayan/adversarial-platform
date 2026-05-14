@@ -57,6 +57,13 @@
       "when": 1778722479635,
       "tag": "0007_flowery_drax",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1778723755008,
+      "tag": "0008_nervous_angel",
+      "breakpoints": true
     }
   ]
 }

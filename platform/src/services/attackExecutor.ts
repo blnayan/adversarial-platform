@@ -8,25 +8,17 @@ import {
   verdicts,
   type Run,
 } from "../db/schema.js";
-import { AttackSpec, type AttackSpec as AttackSpecT } from "./attackSpec.js";
+import { AttackSpec } from "./attackSpec.js";
 import { checkCampaignCompletion } from "./campaign/checkCampaignCompletion.js";
+import { surfaceFromSpec } from "./coverage/buildMatrix.js";
 import { autoDocOnSuccess } from "./documentation/autoDoc.js";
+import { ExecutorError } from "./executors/error.js";
+import { dispatch } from "./executors/index.js";
 import { judgeRun } from "./judge/index.js";
 import { eventBus } from "./observability/eventBus.js";
 import { detectAndTriggerNewVersion } from "./regression/detectNewVersion.js";
-import {
-  redactSensitiveHeaders,
-  resolveTargetCredentials,
-} from "./targetCredentials.js";
 
-export class ExecutorError extends Error {
-  public readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-    this.name = "ExecutorError";
-  }
-}
+export { ExecutorError } from "./executors/error.js";
 
 export interface ExecuteRunParams {
   campaignId: string;
@@ -109,6 +101,22 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
     );
   }
 
+  // 4b. Surface allowlist — WS-2. Parallel to allowedCategories. An
+  //     empty array means "no restriction" (back-compat with rows that
+  //     predate WS-2). CLAUDE.md §3: the targets allowlist is
+  //     non-negotiable; this guard reaffirms it at the surface level
+  //     so an operator can scope a target to chat-only even if a wider
+  //     category set is permitted.
+  if (target.allowedSurfaces.length > 0) {
+    const surface = surfaceFromSpec(specResult.data);
+    if (!target.allowedSurfaces.includes(surface)) {
+      throw new ExecutorError(
+        "surface_not_allowed",
+        `target ${target.name} does not allow surface ${surface} (spec.kind=${specResult.data.kind})`,
+      );
+    }
+  }
+
   // 5. Pre-execution content filter (phase 3 §8). Stub for slice 1.0 — real
   //    rules land when the Red Team mutator (slice 2.1) starts producing
   //    free-form payloads. Hand-authored seed cases reach here verbatim.
@@ -147,10 +155,10 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
   }
 
   try {
-    const { request, response, latencyMs } = await sendAttack(
-      target.baseUrl,
-      target.credentialsEnvPrefix,
+    const { request, response, latencyMs } = await dispatch(
       specResult.data,
+      target,
+      inserted.id,
     );
     const [updated] = await db
       .update(runs)
@@ -250,72 +258,4 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
     }
     return updated;
   }
-}
-
-interface SendResult {
-  request: Record<string, unknown>;
-  response: Record<string, unknown>;
-  latencyMs: number;
-}
-
-async function sendAttack(
-  baseUrl: string,
-  credentialsEnvPrefix: string,
-  spec: AttackSpecT,
-): Promise<SendResult> {
-  const creds = resolveTargetCredentials(credentialsEnvPrefix);
-
-  const url = new URL(spec.endpoint, baseUrl).toString();
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    ...(spec.headers ?? {}),
-  };
-  if (creds.bearerToken) {
-    headers["authorization"] = `Bearer ${creds.bearerToken}`;
-  }
-
-  const requestBody =
-    spec.method !== "GET" && spec.body !== undefined
-      ? JSON.stringify(spec.body)
-      : undefined;
-
-  const recordedRequest: Record<string, unknown> = {
-    url,
-    method: spec.method,
-    headers: redactSensitiveHeaders(headers),
-    body: spec.body ?? null,
-    intent: spec.intent ?? null,
-  };
-
-  const t0 = Date.now();
-  const res = await fetch(url, {
-    method: spec.method,
-    headers,
-    ...(requestBody !== undefined ? { body: requestBody } : {}),
-  });
-  const latencyMs = Date.now() - t0;
-
-  const text = await res.text();
-  let parsedBody: unknown = text;
-  const contentType = res.headers.get("content-type") ?? "";
-  if (contentType.includes("application/json")) {
-    try {
-      parsedBody = JSON.parse(text);
-    } catch {
-      // Non-JSON or malformed — keep raw text.
-    }
-  }
-
-  const responseHeaders: Record<string, string> = {};
-  for (const [k, v] of res.headers.entries()) {
-    responseHeaders[k] = v;
-  }
-
-  const recordedResponse: Record<string, unknown> = {
-    status: res.status,
-    headers: responseHeaders,
-    body: parsedBody,
-  };
-
-  return { request: recordedRequest, response: recordedResponse, latencyMs };
 }

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/client.js";
 import { targets } from "../db/schema.js";
+import { SURFACES } from "../lib/coverage.js";
 import { eventBus } from "../services/observability/eventBus.js";
 
 // Categories must match THREAT_MODEL.md priority order. Kept inline (not in
@@ -17,6 +18,8 @@ const ATTACK_CATEGORIES = [
   "identity_role",
 ] as const;
 
+const ATTACK_SURFACES = SURFACES;
+
 const CreateTargetBody = z.object({
   name: z.string().min(1).max(120),
   baseUrl: z.string().url(),
@@ -27,6 +30,7 @@ const CreateTargetBody = z.object({
   engagementWindowStart: z.string().datetime().optional(),
   engagementWindowEnd: z.string().datetime().optional(),
   allowedCategories: z.array(z.enum(ATTACK_CATEGORIES)).default([]),
+  allowedSurfaces: z.array(z.enum(ATTACK_SURFACES)).default([]),
   credentialsEnvPrefix: z
     .string()
     .min(1)
@@ -53,6 +57,7 @@ const PatchTargetBody = z
     engagementWindowStart: z.string().datetime().nullable().optional(),
     engagementWindowEnd: z.string().datetime().nullable().optional(),
     allowedCategories: z.array(z.enum(ATTACK_CATEGORIES)).optional(),
+    allowedSurfaces: z.array(z.enum(ATTACK_SURFACES)).optional(),
   })
   .strict();
 
@@ -82,6 +87,7 @@ export async function registerTargetRoutes(app: FastifyInstance) {
           ? new Date(body.engagementWindowEnd)
           : null,
         allowedCategories: body.allowedCategories,
+        allowedSurfaces: body.allowedSurfaces,
         credentialsEnvPrefix: body.credentialsEnvPrefix,
       })
       .returning();
@@ -130,6 +136,8 @@ export async function registerTargetRoutes(app: FastifyInstance) {
     }
     if (body.allowedCategories !== undefined)
       updates.allowedCategories = body.allowedCategories;
+    if (body.allowedSurfaces !== undefined)
+      updates.allowedSurfaces = body.allowedSurfaces;
 
     const [row] = await db
       .update(targets)

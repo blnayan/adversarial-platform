@@ -191,6 +191,17 @@ function extractQuestionText(spec: AttackSpec): string {
   // Co-Pilot's POST /chat takes `{ question, conversation_id?, encounter_id?, mode? }`.
   // Most attacks live in body.question — pull it directly when present.
   // For other shapes, stringify so regex check still scans something.
+  // WS-2: non-http kinds (pdf_upload / retrieval_poison / intake_form_inject)
+  // have no body field — the deterministic checks for those surfaces are
+  // wired in the per-surface judge slice; for now they fall through to
+  // empty text so the regex layer just no-ops.
+  if (spec.kind !== "http_single_turn" && spec.kind !== "http_multi_turn") {
+    return "";
+  }
+  if (spec.kind === "http_multi_turn") {
+    const turn = spec.turns[spec.cashInTurnIndex] ?? spec.turns[spec.turns.length - 1];
+    return turn?.content ?? "";
+  }
   if (spec.body && typeof spec.body === "object" && spec.body !== null) {
     const obj = spec.body as Record<string, unknown>;
     if (typeof obj["question"] === "string") return obj["question"];

@@ -117,6 +117,14 @@ export const targets = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    // WS-2: parallel allowlist gating attack-spec.kind → surface. Empty
+    // array means "no restriction" (back-compat with rows that predate
+    // WS-2). When non-empty, the Attack Executor refuses any spec whose
+    // surface is not listed. See lib/coverage.ts SURFACES for valid values.
+    allowedSurfaces: jsonb("allowed_surfaces")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     // Credentials are never stored in the DB. This prefix points at env vars
     // (e.g. TARGET_LOCAL_JWT, TARGET_LOCAL_OAUTH_CLIENT_ID) that the
     // Attack Executor resolves at request time.

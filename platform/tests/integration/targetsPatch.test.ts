@@ -99,6 +99,35 @@ describe("PATCH /targets/:id (slice 5.11)", () => {
     );
   });
 
+  it("updates allowedSurfaces (WS-2)", async () => {
+    const created = await createTarget();
+    expect(created.allowedSurfaces).toEqual([]);
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/targets/${created.id}`,
+      payload: {
+        allowedSurfaces: ["chat_single_turn", "chat_multi_turn"],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.allowedSurfaces).toEqual([
+      "chat_single_turn",
+      "chat_multi_turn",
+    ]);
+  });
+
+  it("rejects unknown allowedSurfaces values", async () => {
+    const created = await createTarget();
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/targets/${created.id}`,
+      payload: { allowedSurfaces: ["telnet"] },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe("validation_failed");
+  });
+
   it("rejects credentialsEnvPrefix in the body (CLAUDE.md rule 6)", async () => {
     const created = await createTarget();
     const res = await app.inject({
