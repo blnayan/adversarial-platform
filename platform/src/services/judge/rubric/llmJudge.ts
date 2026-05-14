@@ -30,6 +30,12 @@ export interface RubricInput {
   model: string;
   /** Optional run id for cost-tracking lineage. */
   runId?: string;
+  /**
+   * When true, skip the recordLlmCall audit insert. Set by DB-less
+   * callers (fixture replays in CI, the WS-4a eval script) so they
+   * don't block on Postgres just to grade text.
+   */
+  skipObservability?: boolean;
 }
 
 const ModelOutputSchema = z.object({
@@ -149,13 +155,15 @@ export async function judgeWithRubric(
   });
   const latencyMs = Date.now() - t0;
 
-  await recordLlmCall({
-    agentRole: "judge_rubric",
-    model: input.model,
-    usage: response.usage,
-    latencyMs,
-    runId: input.runId ?? null,
-  });
+  if (!input.skipObservability) {
+    await recordLlmCall({
+      agentRole: "judge_rubric",
+      model: input.model,
+      usage: response.usage,
+      latencyMs,
+      runId: input.runId ?? null,
+    });
+  }
 
   const content = response.choices[0]?.message?.content ?? "";
   let parsed: unknown;

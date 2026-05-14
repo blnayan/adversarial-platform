@@ -24,9 +24,10 @@
     "mutate": "tsx src/scripts/mutate.ts",
     "costs:report": "tsx src/scripts/costsReport.ts",
     "test": "vitest run",
-    "test:unit": "vitest run tests/unit",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:integration": "vitest run tests/integration",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "eval:judge": "tsx scripts/evalJudge.ts"
   },
   "dependencies": {
     "bullmq": "^5.76.7",
