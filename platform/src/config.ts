@@ -60,6 +60,14 @@ const EnvSchema = z.object({
   // Fastify onRequest hook. When unset we log a loud warning at boot
   // and leave the hook permissive so local dev still works.
   PLATFORM_SHARED_SECRET: z.string().min(16).optional(),
+  // WS-1 — orchestrator auto-tick interval. The repeating BullMQ job
+  // calls scheduleNextCampaign on this cadence; default 60s. Floor at 5s
+  // so a misconfig doesn't busy-loop the scheduler.
+  ORCHESTRATOR_TICK_INTERVAL_MS: z.coerce.number().int().min(5000).default(60000),
+  // WS-1 — autonomous-scheduling kill switch. Defaults OFF so the
+  // platform is reversibly autonomous per PLAN.md; flip to true after
+  // operators are comfortable watching the decisions log.
+  ORCHESTRATOR_AUTO_ENABLED: z.coerce.boolean().default(false),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

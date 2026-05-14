@@ -10,6 +10,7 @@ import type {
   Finding,
   FindingContext,
   FindingStatus,
+  OrchestratorDecisionsList,
   Overview,
   RegressionCasesList,
   ReproduceResult,
@@ -85,6 +86,19 @@ export async function getCoverage(
 ): Promise<CoverageMatrix> {
   const params = new URLSearchParams({ targetName, targetVersion });
   return request<CoverageMatrix>(`/api/coverage?${params.toString()}`);
+}
+
+export async function listOrchestratorDecisions(
+  targetName?: string,
+  limit?: number,
+): Promise<OrchestratorDecisionsList> {
+  const params = new URLSearchParams();
+  if (targetName) params.set("targetName", targetName);
+  if (limit !== undefined) params.set("limit", String(limit));
+  const qs = params.toString();
+  return request<OrchestratorDecisionsList>(
+    qs ? `/api/orchestrator/decisions?${qs}` : "/api/orchestrator/decisions",
+  );
 }
 
 export async function listRegressionCases(

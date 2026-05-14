@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 const TABS = [
   { href: "/operations/campaigns", label: "Campaigns" },
   { href: "/operations/attacks", label: "Attacks" },
+  { href: "/operations/orchestrator", label: "Orchestrator" },
 ] as const;
 
 export default function OperationsLayout({ children }: { children: ReactNode }) {

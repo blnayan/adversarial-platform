@@ -8,6 +8,7 @@ import { registerCoverageRoutes } from "./routes/coverage.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerFindingRoutes } from "./routes/findings.js";
 import { registerOrchestratorRoutes } from "./routes/orchestrator.js";
+import { registerOrchestratorDecisionsRoutes } from "./routes/orchestratorDecisions.js";
 import { registerOverviewRoutes } from "./routes/overview.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
 import { registerRegressionCasesRoutes } from "./routes/regressionCases.js";
@@ -36,6 +37,7 @@ export async function buildServer() {
   await registerRegressionRoutes(app);
   await registerRegressionCasesRoutes(app);
   await registerOrchestratorRoutes(app);
+  await registerOrchestratorDecisionsRoutes(app);
   await registerFindingRoutes(app);
   await registerOverviewRoutes(app);
   await registerCostsRoutes(app);

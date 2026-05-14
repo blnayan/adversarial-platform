@@ -419,3 +419,33 @@ export interface RegressionCase {
 export interface RegressionCasesList {
   regressionCases: RegressionCase[];
 }
+
+// ---------------------------------------------------------------------------
+// Orchestrator decisions log — WS-1.
+// One row per orchestrator tick. Mirrors the platform's
+// OrchestratorDecisionDTO from routes/orchestratorDecisions.ts.
+// ---------------------------------------------------------------------------
+
+export type OrchestratorDecisionAction =
+  | "idle"
+  | "no_cases"
+  | "would_schedule"
+  | "scheduled";
+
+export interface OrchestratorDecision {
+  id: string;
+  targetId: string;
+  targetVersion: string;
+  decision: OrchestratorDecisionAction | string;
+  topCellCategory: string | null;
+  topCellSurface: string | null;
+  topCellStatus: CoverageStatusKind | null;
+  reason: string;
+  campaignId: string | null;
+  attackCaseCount: number | null;
+  createdAt: string;
+}
+
+export interface OrchestratorDecisionsList {
+  decisions: OrchestratorDecision[];
+}

@@ -1,5 +1,11 @@
+import { config } from "../config.js";
 import { closeAttackQueue } from "../queue/attackQueue.js";
 import { startAttackWorker } from "../queue/attackWorker.js";
+import {
+  closeOrchestratorTickQueue,
+  scheduleOrchestratorTick,
+  startOrchestratorTickWorker,
+} from "../queue/orchestratorTick.js";
 import { pgClient } from "../db/client.js";
 
 async function main(): Promise<void> {
@@ -7,11 +13,28 @@ async function main(): Promise<void> {
   await worker.waitUntilReady();
   console.log("[worker] ready, processing the attack queue");
 
+  const tickWorker = startOrchestratorTickWorker();
+  await tickWorker.waitUntilReady();
+  await scheduleOrchestratorTick();
+  if (config.ORCHESTRATOR_AUTO_ENABLED) {
+    // Loud warning per PLAN.md "default OFF, reversible" — autonomous
+    // scheduling can open campaigns without operator intervention.
+    console.warn(
+      "[worker] !!! ORCHESTRATOR_AUTO_ENABLED=true — autonomous campaign scheduling is ON !!!",
+    );
+  } else {
+    console.log(
+      "[worker] orchestrator-tick scheduled (auto-enabled=false; tick is a no-op until flipped)",
+    );
+  }
+
   const shutdown = async (signal: string) => {
     console.log(`[worker] ${signal} — draining`);
     try {
       await worker.close();
+      await tickWorker.close();
       await closeAttackQueue();
+      await closeOrchestratorTickQueue();
       await pgClient.end();
     } catch (err) {
       console.error("[worker] shutdown error:", err);

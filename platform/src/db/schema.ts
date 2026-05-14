@@ -442,3 +442,41 @@ export type LlmCall = typeof llmCalls.$inferSelect;
 export type NewLlmCall = typeof llmCalls.$inferInsert;
 export type RegressionCase = typeof regressionCases.$inferSelect;
 export type NewRegressionCase = typeof regressionCases.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// orchestrator_decisions — WS-1 audit log. Each row captures one tick's
+// ranking + ScheduleResult so the operator can see why the orchestrator did
+// (or did not) open a campaign. Append-only.
+// ---------------------------------------------------------------------------
+
+export const orchestratorDecisions = pgTable(
+  "orchestrator_decisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => targets.id, { onDelete: "restrict" }),
+    targetVersion: text("target_version").notNull(),
+    // Matches ScheduleResult.action — idle | no_cases | would_schedule | scheduled.
+    decision: text("decision").notNull(),
+    topCellCategory: text("top_cell_category"),
+    topCellSurface: text("top_cell_surface"),
+    // uncovered | partial | covered | regressed; null when no top cell (idle / matrix empty).
+    topCellStatus: text("top_cell_status"),
+    reason: text("reason").notNull(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id, {
+      onDelete: "set null",
+    }),
+    attackCaseCount: integer("attack_case_count"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("orchestrator_decisions_target_idx").on(table.targetId),
+    index("orchestrator_decisions_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type OrchestratorDecision = typeof orchestratorDecisions.$inferSelect;
+export type NewOrchestratorDecision = typeof orchestratorDecisions.$inferInsert;

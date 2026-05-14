@@ -7,6 +7,7 @@ const TABLES = [
   "llm_calls",
   "approvals",
   "regression_cases",
+  "orchestrator_decisions",
   "findings",
   "verdicts",
   "runs",
