@@ -54,12 +54,21 @@ export async function closeOrchestratorTickQueue(): Promise<void> {
   }
 }
 
-// Idempotent scheduler — adds the repeatable job once. Re-invoking with the
-// same `every` value is a no-op in BullMQ v5 (same repeatable key).
+// Idempotent scheduler — clears any stale repeatable for this job (e.g.
+// one persisted by a previous worker boot under a different
+// ORCHESTRATOR_TICK_INTERVAL_MS) before adding the current one. Without
+// this, BullMQ keeps the old repeatable AND the new one, and ticks fire
+// at the union of both schedules.
 export async function scheduleOrchestratorTick(
   queue: OrchestratorTickQueue = getOrchestratorTickQueue(),
   everyMs: number = config.ORCHESTRATOR_TICK_INTERVAL_MS,
 ): Promise<void> {
+  const existing = await queue.getRepeatableJobs();
+  for (const r of existing) {
+    if (r.name === ORCHESTRATOR_TICK_JOB_NAME) {
+      await queue.removeRepeatableByKey(r.key);
+    }
+  }
   await queue.add(
     ORCHESTRATOR_TICK_JOB_NAME,
     { triggeredAt: new Date().toISOString() },
