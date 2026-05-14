@@ -50,6 +50,13 @@
       "when": 1778721918035,
       "tag": "0006_parallel_vulcan",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1778722479635,
+      "tag": "0007_flowery_drax",
+      "breakpoints": true
     }
   ]
 }

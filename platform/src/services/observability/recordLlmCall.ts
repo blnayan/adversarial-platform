@@ -4,7 +4,11 @@ import type { ChatCompletionUsage } from "../redTeam/openRouterClient.js";
 import { estimateCost } from "./pricing.js";
 import { getTracer } from "./tracer.js";
 
-export type AgentRole = "red_team_mutator" | "judge_rubric" | "documentation";
+export type AgentRole =
+  | "red_team_mutator"
+  | "red_team_planner"
+  | "judge_rubric"
+  | "documentation";
 
 export interface RecordLlmCallArgs {
   agentRole: AgentRole;

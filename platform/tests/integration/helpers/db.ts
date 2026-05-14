@@ -8,6 +8,7 @@ const TABLES = [
   "approvals",
   "regression_cases",
   "orchestrator_decisions",
+  "campaign_plans",
   "findings",
   "verdicts",
   "runs",

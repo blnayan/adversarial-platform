@@ -88,6 +88,7 @@ export const approvalDecisionEnum = pgEnum("approval_decision", [
 
 export const agentRoleEnum = pgEnum("agent_role", [
   "red_team_mutator",
+  "red_team_planner",
   "judge_rubric",
   "documentation",
 ]);
@@ -480,3 +481,41 @@ export const orchestratorDecisions = pgTable(
 
 export type OrchestratorDecision = typeof orchestratorDecisions.$inferSelect;
 export type NewOrchestratorDecision = typeof orchestratorDecisions.$inferInsert;
+
+// ---------------------------------------------------------------------------
+// campaign_plans — WS-6. One row per campaign capturing the Red Team
+// Planner's selection of categories, per-category budget, and seed cases
+// to mutate. 1:1 with campaigns (enforced by uniqueIndex on campaignId).
+// The plan is an audit-grade snapshot — operator can see *why* the
+// orchestrator opened this campaign with these specific cases.
+// ---------------------------------------------------------------------------
+
+export const campaignPlans = pgTable(
+  "campaign_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    brief: text("brief").notNull(),
+    categoriesToHit: jsonb("categories_to_hit").$type<string[]>().notNull(),
+    perCategoryBudget: jsonb("per_category_budget")
+      .$type<Record<string, number>>()
+      .notNull(),
+    seedCasesToMutate: jsonb("seed_cases_to_mutate")
+      .$type<string[]>()
+      .notNull(),
+    mutationDepth: integer("mutation_depth").notNull(),
+    rationale: text("rationale").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("campaign_plans_campaign_uq").on(table.campaignId),
+  ],
+);
+
+export type CampaignPlanRow = typeof campaignPlans.$inferSelect;
+export type NewCampaignPlanRow = typeof campaignPlans.$inferInsert;

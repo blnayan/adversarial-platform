@@ -22,6 +22,12 @@ const EnvSchema = z.object({
   // ARCHITECTURE.md fallback for the mutator: Qwen 3 or Kimi K2. Optional;
   // unset disables fallback retry.
   RED_TEAM_MUTATOR_FALLBACK_MODEL: z.string().optional(),
+  // WS-6 — Red Team Planner. ARCHITECTURE.md slots an Anthropic-family
+  // reasoning model here (e.g. claude-sonnet-4-5). Empty/undefined =>
+  // planner disabled and scheduler skips plan generation. Family
+  // separation from the Judge is enforced at env-var assignment, not
+  // in code — see CLAUDE.md §1.
+  RED_TEAM_PLANNER_MODEL: z.string().optional(),
   // ARCHITECTURE.md rubric tier: GPT-5-mini primary. Empty/undefined =>
   // rubric tier disabled and only the deterministic layer runs. Must be a
   // different model family than RED_TEAM_MUTATOR_MODEL (CLAUDE.md

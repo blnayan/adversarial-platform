@@ -11,6 +11,15 @@ import {
   buildCoverageMatrix,
   type CoverageCell,
 } from "../coverage/buildMatrix.js";
+import {
+  getDefaultPlannerClient,
+  getDefaultPlannerModel,
+  persistCampaignPlan,
+  planCampaign,
+  PlannerError,
+  type CampaignPlan,
+} from "../redTeam/planner.js";
+import type { ChatClient } from "../redTeam/openRouterClient.js";
 import { rankCells } from "./coverageSignal.js";
 
 export class SchedulerError extends Error {
@@ -27,6 +36,27 @@ export interface ScheduleNextCampaignOptions {
   targetVersion: string;
   budgetMaxUsd?: number;
   dryRun?: boolean;
+  /**
+   * WS-6 — opt-in. When true AND a planner client+model are wired,
+   * the scheduler will ask the Red Team Planner to produce a structured
+   * plan and persist it via persistCampaignPlan() after the campaign
+   * INSERT. Default false so existing scheduler tests don't have to
+   * pass a stub client.
+   */
+  usePlanner?: boolean;
+  /**
+   * Injectable planner client for tests; falls back to
+   * getDefaultPlannerClient() when usePlanner is true and this is unset.
+   */
+  plannerClient?: ChatClient;
+  /** Injectable planner model id; falls back to getDefaultPlannerModel(). */
+  plannerModel?: string;
+  /**
+   * Free-text brief the operator (or upstream automation) wants the
+   * planner to honor. Defaults to a deterministic string derived from
+   * the top cell so the LLM always has SOMETHING to anchor on.
+   */
+  campaignBrief?: string;
 }
 
 export type ScheduleResult =
@@ -47,6 +77,10 @@ export type ScheduleResult =
       topCell: CoverageCell;
       attackCaseIds: string[];
       reason: string;
+      /** WS-6 — present only when usePlanner was true AND the plan ran. */
+      planId?: string;
+      plannedAttackCaseIds?: string[];
+      plannerError?: { code: string; message: string };
     }
   | {
       action: "idle";
@@ -163,12 +197,88 @@ export async function scheduleNextCampaign(
     );
   }
 
+  let planId: string | undefined;
+  let plannedAttackCaseIds: string[] | undefined;
+  let plannerError: { code: string; message: string } | undefined;
+
+  if (opts.usePlanner) {
+    const plannerClient = opts.plannerClient ?? getDefaultPlannerClient();
+    const plannerModel = opts.plannerModel ?? getDefaultPlannerModel();
+    if (plannerClient && plannerModel) {
+      const brief =
+        opts.campaignBrief ??
+        `Probe ${topCell.category} via ${topCell.surface} surface for target ${opts.targetName}@${opts.targetVersion}.`;
+      const availableSeeds = allCases
+        .filter((c) => matching.includes(c.id))
+        .map((c) => ({
+          id: c.id,
+          name: c.id,
+          category: c.category,
+          severity: "high" as const,
+        }));
+      const cellSummaries = matrix.cells.map((c) => ({
+        category: c.category,
+        surface: c.surface,
+        status: c.status,
+      }));
+      const undercovered = Array.from(
+        new Set(
+          matrix.cells
+            .filter((c) => c.status === "uncovered" || c.status === "partial")
+            .map((c) => c.category),
+        ),
+      );
+      try {
+        const plan: CampaignPlan = await planCampaign(
+          {
+            campaignBrief: brief,
+            recentFindings: [],
+            coverageState: {
+              categoriesUnderCovered: undercovered,
+              cellSummaries,
+            },
+            targetSurface: [topCell.surface],
+            budgetMaxUsd: opts.budgetMaxUsd ?? 0,
+            availableSeedCases: availableSeeds,
+          },
+          {
+            client: plannerClient,
+            model: plannerModel,
+            campaignId: inserted.id,
+          },
+        );
+        const persisted = await persistCampaignPlan(inserted.id, plan, {
+          model: plannerModel,
+          brief,
+        });
+        planId = persisted.id;
+        plannedAttackCaseIds = plan.seedCasesToMutate;
+      } catch (err) {
+        // Planner failure is non-fatal for the campaign — we want the
+        // operator to see the campaign + the planner error side-by-side,
+        // not have the whole scheduling round trip rolled back. The
+        // caller can re-plan with an OSS fallback.
+        if (err instanceof PlannerError) {
+          plannerError = { code: err.code, message: err.message };
+        } else {
+          plannerError = {
+            code: "unexpected",
+            message: err instanceof Error ? err.message : String(err),
+          };
+        }
+      }
+    }
+  }
+
   return {
     action: "scheduled",
     campaignId: inserted.id,
     topCell,
     attackCaseIds: matching,
     reason: top.reason,
+    ...(planId ? { planId } : {}),
+    ...(plannedAttackCaseIds ? { plannedAttackCaseIds } : {}),
+    ...(plannerError ? { plannerError } : {}),
   };
 }
 
