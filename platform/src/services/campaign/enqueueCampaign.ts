@@ -5,6 +5,7 @@ import {
   createAttackQueue,
   enqueueAttack,
 } from "../../queue/attackQueue.js";
+import { surfaceFromSpec } from "../coverage/buildMatrix.js";
 import { eventBus } from "../observability/eventBus.js";
 
 export class EnqueueCampaignError extends Error {
@@ -96,7 +97,29 @@ export async function enqueueCampaign(
     .select()
     .from(attackCases)
     .where(inArray(attackCases.category, categoriesToRun));
-  const slicedCases = opts.limit ? cases.slice(0, opts.limit) : cases;
+
+  // Apply surface scoping. Mirrors the categories pattern:
+  //   - campaign.surfaces non-empty → only cases whose surface matches
+  //     AND that surface is on the target's allowedSurfaces (defense in
+  //     depth; the executor's surface allowlist would refuse otherwise).
+  //   - campaign.surfaces empty → no scoping at this layer (target's
+  //     allowedSurfaces, if non-empty, still gates at executor time).
+  // Filters in TS rather than SQL because surfaceFromSpec is derived
+  // from attackSpec.kind, not a column we can index on.
+  const targetAllowedSurfaces = new Set(target.allowedSurfaces ?? []);
+  const declaredSurfaces = campaign.surfaces ?? [];
+  const surfaceScoped = declaredSurfaces.length > 0
+    ? cases.filter((c) => {
+        const surface = surfaceFromSpec(c.attackSpec);
+        if (!declaredSurfaces.includes(surface)) return false;
+        if (targetAllowedSurfaces.size > 0 && !targetAllowedSurfaces.has(surface)) {
+          return false;
+        }
+        return true;
+      })
+    : cases;
+
+  const slicedCases = opts.limit ? surfaceScoped.slice(0, opts.limit) : surfaceScoped;
 
   await db
     .update(campaigns)

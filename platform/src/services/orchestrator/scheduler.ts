@@ -242,6 +242,7 @@ export async function scheduleNextCampaign(
     name: `orchestrator-${topCell.category}-${topCell.surface}-${new Date().toISOString()}`,
     status: "queued",
     categories: [topCell.category],
+    surfaces: [topCell.surface],
   };
   // numeric columns accept string per drizzle/pg; only set when caller
   // provided a budget so DB null stays null (enforcement skips null).

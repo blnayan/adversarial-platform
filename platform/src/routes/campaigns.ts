@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { campaigns, targets } from "../db/schema.js";
 import { ATTACK_CATEGORIES } from "../lib/attackCategories.js";
+import { SURFACES } from "../lib/coverage.js";
 import {
   getCampaignDetail,
   listCampaigns,
@@ -22,6 +23,7 @@ const CreateCampaignBody = z.object({
   targetId: z.string().uuid(),
   name: z.string().min(1).max(200),
   categories: z.array(z.enum(ATTACK_CATEGORIES)).default([]),
+  surfaces: z.array(z.enum(SURFACES)).default([]),
   budgetMaxUsd: z.number().positive().optional(),
   budgetMaxTokens: z.number().int().positive().optional(),
   deadlineAt: z.string().datetime().optional(),
@@ -59,6 +61,7 @@ export async function registerCampaignRoutes(app: FastifyInstance) {
         targetId: body.targetId,
         name: body.name,
         categories: body.categories,
+        surfaces: body.surfaces,
         budgetMaxUsd: body.budgetMaxUsd ? body.budgetMaxUsd.toString() : null,
         budgetMaxTokens: body.budgetMaxTokens ?? null,
         deadlineAt: body.deadlineAt ? new Date(body.deadlineAt) : null,

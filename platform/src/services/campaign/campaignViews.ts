@@ -27,6 +27,7 @@ export interface CampaignSummary {
   targetId: string;
   targetName: string;
   categories: string[];
+  surfaces: string[];
   budgetMaxUsd: number | null;
   createdAt: string;
   startedAt: string | null;
@@ -86,6 +87,7 @@ export async function listCampaigns(): Promise<CampaignSummary[]> {
       name: campaigns.name,
       status: campaigns.status,
       categories: campaigns.categories,
+      surfaces: campaigns.surfaces,
       budgetMaxUsd: campaigns.budgetMaxUsd,
       createdAt: campaigns.createdAt,
       startedAt: campaigns.startedAt,
@@ -145,6 +147,7 @@ export async function listCampaigns(): Promise<CampaignSummary[]> {
     targetId: row.targetId,
     targetName: row.targetName,
     categories: row.categories ?? [],
+    surfaces: row.surfaces ?? [],
     budgetMaxUsd: toNumberOrNull(row.budgetMaxUsd),
     createdAt: isoOrNow(row.createdAt),
     startedAt: isoOrNull(row.startedAt),
@@ -172,6 +175,7 @@ export async function getCampaignDetail(
       name: campaigns.name,
       status: campaigns.status,
       categories: campaigns.categories,
+      surfaces: campaigns.surfaces,
       budgetMaxUsd: campaigns.budgetMaxUsd,
       createdAt: campaigns.createdAt,
       startedAt: campaigns.startedAt,
@@ -277,6 +281,7 @@ export async function getCampaignDetail(
     targetId: row.targetId,
     targetName: row.targetName,
     categories: row.categories ?? [],
+    surfaces: row.surfaces ?? [],
     budgetMaxUsd: toNumberOrNull(row.budgetMaxUsd),
     createdAt: isoOrNow(row.createdAt),
     startedAt: isoOrNull(row.startedAt),

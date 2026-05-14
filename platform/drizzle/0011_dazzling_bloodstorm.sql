@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD COLUMN "surfaces" jsonb DEFAULT '[]'::jsonb NOT NULL;

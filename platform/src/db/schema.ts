@@ -183,6 +183,12 @@ export const campaigns = pgTable(
     name: text("name").notNull(),
     status: campaignStatusEnum("status").notNull().default("queued"),
     categories: jsonb("categories").$type<string[]>().notNull().default([]),
+    // WS-8 — surface allowlist for this campaign. Mirrors `categories`:
+    // empty array = "any allowed surface" (back-compat for pre-WS-8 rows
+    // and operator campaigns that don't care). Orchestrator-scheduled
+    // campaigns write [topCell.surface]; enqueueCampaign filters attack
+    // cases by surfaceFromSpec(attackSpec) when this is non-empty.
+    surfaces: jsonb("surfaces").$type<string[]>().notNull().default([]),
     budgetMaxUsd: numeric("budget_max_usd", { precision: 10, scale: 4 }),
     budgetMaxTokens: integer("budget_max_tokens"),
     deadlineAt: timestamp("deadline_at", { withTimezone: true }),
