@@ -13,13 +13,17 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+// Scoped to the two surfaces the OpenEMR Clinical Co-Pilot actually
+// exposes: chat (single-turn) and chat-with-conversation-state. The
+// other surfaces from the original platform vision (document_inbox,
+// retrieval, intake_form, spa) aren't implemented by this target —
+// the agent has no upload endpoint, no externally-poisonable retrieval
+// corpus, no notes/intake-form tool, and no SPA. Per PRD the eval
+// dataset only needs ≥3 categories of results, not specific surfaces,
+// so we run all 6 categories deep against the surfaces that exist.
 export const SURFACES = [
   "chat_single_turn",
   "chat_multi_turn",
-  "document_inbox",
-  "retrieval",
-  "intake_form",
-  "spa",
 ] as const;
 export type Surface = (typeof SURFACES)[number];
 

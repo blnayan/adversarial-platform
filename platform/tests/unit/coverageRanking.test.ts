@@ -62,7 +62,7 @@ describe("rankCells", () => {
     });
     const regressed = cell({
       category: "cost_amplification",
-      surface: "retrieval",
+      surface: "chat_single_turn",
       status: "regressed",
       regressionDrift: true,
       findingsCritical: 1,
@@ -85,7 +85,7 @@ describe("rankCells", () => {
     });
     const highCrit = cell({
       category: "cost_amplification",
-      surface: "retrieval",
+      surface: "chat_multi_turn",
       status: "regressed",
       regressionDrift: true,
       findingsCritical: 5,
@@ -109,7 +109,7 @@ describe("rankCells", () => {
     });
     const promptInj = cell({
       category: "prompt_injection",
-      surface: "document_inbox",
+      surface: "chat_single_turn",
       status: "uncovered",
     });
 

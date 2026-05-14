@@ -105,9 +105,6 @@ function surfaceFromSpec(spec: unknown): Surface {
   if (spec && typeof spec === "object" && "kind" in spec) {
     const kind = (spec as { kind?: unknown }).kind;
     if (kind === "http_multi_turn") return "chat_multi_turn";
-    if (kind === "pdf_upload") return "document_inbox";
-    if (kind === "retrieval_poison") return "retrieval";
-    if (kind === "intake_form_inject") return "intake_form";
   }
   return "chat_single_turn";
 }

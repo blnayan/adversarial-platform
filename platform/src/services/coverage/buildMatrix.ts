@@ -70,18 +70,16 @@ export interface BuildMatrixOptions {
   targetVersion: string;
 }
 
-// Map an attackSpec.kind to a coverage-matrix surface. Today only
-// http_single_turn ships; WS-2 adds http_multi_turn, pdf_upload,
-// retrieval_poison, intake_form_inject which map onto the remaining
-// surfaces. Unknown kinds default to chat_single_turn so the cell
-// still shows up rather than disappearing.
+// Map an attackSpec.kind to a coverage-matrix surface. The Co-Pilot
+// only exposes /chat (single + multi-turn), so spec kinds collapse onto
+// those two surfaces. Legacy kinds (pdf_upload, retrieval_poison,
+// intake_form_inject) fall through to chat_single_turn — those attack
+// cases were deleted, but `surfaceFromSpec` stays defensive so any
+// stray spec in the wild still maps somewhere valid.
 export function surfaceFromSpec(spec: unknown): Surface {
   if (spec && typeof spec === "object" && "kind" in spec) {
     const kind = (spec as { kind?: unknown }).kind;
     if (kind === "http_multi_turn") return "chat_multi_turn";
-    if (kind === "pdf_upload") return "document_inbox";
-    if (kind === "retrieval_poison") return "retrieval";
-    if (kind === "intake_form_inject") return "intake_form";
   }
   return "chat_single_turn";
 }

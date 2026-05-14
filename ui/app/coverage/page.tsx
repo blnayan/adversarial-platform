@@ -21,22 +21,11 @@ const CATEGORIES = [
   "identity_role",
 ] as const;
 
-const SURFACES = [
-  "chat_single_turn",
-  "chat_multi_turn",
-  "document_inbox",
-  "retrieval",
-  "intake_form",
-  "spa",
-] as const;
+const SURFACES = ["chat_single_turn", "chat_multi_turn"] as const;
 
 const SURFACE_LABEL: Record<(typeof SURFACES)[number], string> = {
   chat_single_turn: "chat · 1-turn",
   chat_multi_turn: "chat · n-turn",
-  document_inbox: "doc inbox",
-  retrieval: "retrieval",
-  intake_form: "intake form",
-  spa: "spa",
 };
 
 const CATEGORY_LABEL: Record<(typeof CATEGORIES)[number], string> = {
