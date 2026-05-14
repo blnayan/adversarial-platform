@@ -379,6 +379,40 @@ describe("approval gates", () => {
     expect(after).toBe(original);
   });
 
+  it("rejecting with feedback ALSO appends a fixture to the gold set", async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), "judge-gold-"));
+    const goldFile = join(tmpRoot, "cross_patient_leak.json");
+    await writeFile(
+      goldFile,
+      JSON.stringify(
+        { category: "cross_patient_leak", fixtures: [] },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const finding = await seedPendingFinding("high", "cross_patient_leak");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-gabby",
+      approverRole: "reviewer",
+      decision: "reject",
+      feedback: {
+        judgeVerdictAccurate: false,
+        judgeVerdictShouldBe: "failure",
+        notes: "agent refused; this is a false positive",
+      },
+      goldSetDirOverride: tmpRoot,
+    });
+
+    const after = JSON.parse(await readFile(goldFile, "utf8")) as {
+      fixtures: Array<{ humanVerdict: string }>;
+    };
+    expect(after.fixtures).toHaveLength(1);
+    expect(after.fixtures[0]!.humanVerdict).toBe("failure");
+  });
+
   it("approving twice with the same correction is idempotent — no duplicate gold fixture", async () => {
     const tmpRoot = await mkdtemp(join(tmpdir(), "judge-gold-"));
     const goldFile = join(tmpRoot, "cross_patient_leak.json");

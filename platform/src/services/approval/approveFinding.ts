@@ -137,6 +137,26 @@ export async function approveFinding(
       updatedFinding = updated;
       statusChanged = updated.status !== finding.status;
     }
+    // Reject WITH feedback is the most informative correction for the
+    // Judge: "this is a false positive, here's what the verdict should
+    // have been." Run learnFromFeedback on the same path the approve
+    // branch does (best-effort; idempotent).
+    if (opts.feedback) {
+      try {
+        await learnFromFeedback({
+          findingId: opts.findingId,
+          approverId: opts.approverId,
+          feedback: opts.feedback,
+          ...(opts.goldSetDirOverride
+            ? { goldSetDir: opts.goldSetDirOverride }
+            : {}),
+        });
+      } catch (err) {
+        console.warn(
+          `[approveFinding] learnFromFeedback (reject path) failed for ${opts.findingId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
     eventBus.safeEmit("approval.decided", {
       findingId: opts.findingId,
       decision,
