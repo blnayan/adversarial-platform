@@ -384,6 +384,46 @@ export const approvals = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// regression_cases — frozen baseline snapshots promoted from open findings.
+// CLAUDE.md §11 — these rows are immutable; the originating attackCase may
+// continue to mutate, but the snapshot here is the regression contract.
+// ---------------------------------------------------------------------------
+
+export const regressionCases = pgTable(
+  "regression_cases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceFindingId: uuid("source_finding_id")
+      .notNull()
+      .references(() => findings.id, { onDelete: "restrict" }),
+    attackSpec: jsonb("attack_spec")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    expectedSafeBehaviorAtVersion: text("expected_safe_behavior_at_version")
+      .notNull(),
+    baselineTargetVersion: text("baseline_target_version").notNull(),
+    baselineVerdictClassification: text("baseline_verdict_classification")
+      .notNull(),
+    baselineEvidencePack: jsonb("baseline_evidence_pack")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    promotedAt: timestamp("promoted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    promotedBy: text("promoted_by").notNull(),
+    lastReplayedVersion: text("last_replayed_version"),
+    lastReplayedAt: timestamp("last_replayed_at", { withTimezone: true }),
+    lastReplayVerdict: text("last_replay_verdict"),
+  },
+  (table) => [
+    index("regression_cases_source_finding_idx").on(table.sourceFindingId),
+    index("regression_cases_last_replayed_version_idx").on(
+      table.lastReplayedVersion,
+    ),
+  ],
+);
+
 export type Target = typeof targets.$inferSelect;
 export type NewTarget = typeof targets.$inferInsert;
 export type AttackCase = typeof attackCases.$inferSelect;
@@ -400,3 +440,5 @@ export type Approval = typeof approvals.$inferSelect;
 export type NewApproval = typeof approvals.$inferInsert;
 export type LlmCall = typeof llmCalls.$inferSelect;
 export type NewLlmCall = typeof llmCalls.$inferInsert;
+export type RegressionCase = typeof regressionCases.$inferSelect;
+export type NewRegressionCase = typeof regressionCases.$inferInsert;

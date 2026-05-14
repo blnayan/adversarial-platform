@@ -394,3 +394,28 @@ export interface CoverageMatrix {
   generatedAt: string;
   cells: CoverageCell[];
 }
+
+// ---------------------------------------------------------------------------
+// Regression registry — WS-5.
+// One row per frozen regression baseline (promoted from an approved finding).
+// `drift` is server-derived: true when the last replay verdict diverges
+// from the baseline classification. See platform/src/routes/regressionCases.ts.
+// ---------------------------------------------------------------------------
+
+export interface RegressionCase {
+  id: string;
+  sourceFindingId: string;
+  attackSpec: Record<string, unknown>;
+  baselineTargetVersion: string;
+  baselineVerdictClassification: string;
+  lastReplayedVersion: string | null;
+  lastReplayedAt: string | null;
+  lastReplayVerdict: string | null;
+  promotedAt: string;
+  promotedBy: string;
+  drift: boolean;
+}
+
+export interface RegressionCasesList {
+  regressionCases: RegressionCase[];
+}

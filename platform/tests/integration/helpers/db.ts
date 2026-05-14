@@ -6,6 +6,7 @@ import { db } from "../../../src/db/client.js";
 const TABLES = [
   "llm_calls",
   "approvals",
+  "regression_cases",
   "findings",
   "verdicts",
   "runs",

@@ -7,6 +7,7 @@ import {
   type Finding,
 } from "../../db/schema.js";
 import { eventBus } from "../observability/eventBus.js";
+import { promoteFindingToRegression } from "../regression/promote.js";
 
 export class ApprovalError extends Error {
   public readonly code: string;
@@ -164,6 +165,19 @@ export async function approveFinding(
     if (updated) {
       updatedFinding = updated;
       statusChanged = updated.status !== finding.status;
+    }
+  }
+
+  // WS-5: auto-promote to regression registry when the finding flips to
+  // `open`. Best-effort — a promote failure must not roll back the
+  // approval. promote is itself idempotent on sourceFindingId.
+  if (updatedFinding.status === "open") {
+    try {
+      await promoteFindingToRegression(updatedFinding.id, opts.approverId);
+    } catch (err) {
+      console.warn(
+        `[approveFinding] auto-promote failed for ${updatedFinding.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

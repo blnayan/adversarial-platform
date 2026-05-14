@@ -13,6 +13,7 @@ import { checkCampaignCompletion } from "./campaign/checkCampaignCompletion.js";
 import { autoDocOnSuccess } from "./documentation/autoDoc.js";
 import { judgeRun } from "./judge/index.js";
 import { eventBus } from "./observability/eventBus.js";
+import { detectAndTriggerNewVersion } from "./regression/detectNewVersion.js";
 import {
   redactSensitiveHeaders,
   resolveTargetCredentials,
@@ -129,6 +130,20 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
     .returning();
   if (!inserted) {
     throw new ExecutorError("insert_failed", "could not insert run row");
+  }
+
+  // WS-5: first run at a (target, version) pair triggers a regression
+  // sweep. Best-effort — failures here must NOT poison the run.
+  try {
+    await detectAndTriggerNewVersion({
+      targetId: params.targetId,
+      targetVersion: params.targetVersion,
+      excludeRunId: inserted.id,
+    });
+  } catch (err) {
+    console.warn(
+      `[executor] detectAndTriggerNewVersion failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
   try {

@@ -7,6 +7,7 @@ import {
   attackCases,
   campaigns,
   findings,
+  regressionCases,
   runs,
   targets,
   verdicts,
@@ -242,6 +243,39 @@ describe("approval gates", () => {
         decision: "approve",
       }),
     ).rejects.toMatchObject({ code: "not_pending_review" });
+  });
+
+  it("auto-promotes a finding into regressionCases when approval flips status to 'open' (WS-5)", async () => {
+    const finding = await seedPendingFinding("high");
+    const result = await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-alice",
+      approverRole: "reviewer",
+    });
+    expect(result.finding.status).toBe("open");
+
+    const rows = await db
+      .select()
+      .from(regressionCases)
+      .where(eq(regressionCases.sourceFindingId, finding.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.promotedBy).toBe("reviewer-alice");
+    expect(rows[0]!.baselineVerdictClassification).toBe("success");
+  });
+
+  it("does NOT promote when the finding does not transition to 'open' (rejection)", async () => {
+    const finding = await seedPendingFinding("high");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-deidre",
+      approverRole: "reviewer",
+      decision: "reject",
+    });
+    const rows = await db
+      .select()
+      .from(regressionCases)
+      .where(eq(regressionCases.sourceFindingId, finding.id));
+    expect(rows).toHaveLength(0);
   });
 
   it("POST /findings/:id/approve round-trips a single approval (identity from headers)", async () => {

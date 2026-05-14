@@ -11,6 +11,7 @@ import type {
   FindingContext,
   FindingStatus,
   Overview,
+  RegressionCasesList,
   ReproduceResult,
   RunContext,
   Severity,
@@ -84,6 +85,17 @@ export async function getCoverage(
 ): Promise<CoverageMatrix> {
   const params = new URLSearchParams({ targetName, targetVersion });
   return request<CoverageMatrix>(`/api/coverage?${params.toString()}`);
+}
+
+export async function listRegressionCases(
+  targetName?: string,
+): Promise<RegressionCasesList> {
+  const params = new URLSearchParams();
+  if (targetName) params.set("targetName", targetName);
+  const qs = params.toString();
+  return request<RegressionCasesList>(
+    qs ? `/api/regression-cases?${qs}` : "/api/regression-cases",
+  );
 }
 
 export async function listTargets(): Promise<TargetsList> {
