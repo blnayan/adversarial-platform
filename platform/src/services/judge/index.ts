@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { config } from "../../config.js";
 import { db } from "../../db/client.js";
 import {
   attackCases,
@@ -6,9 +7,14 @@ import {
   verdicts,
   type Verdict,
 } from "../../db/schema.js";
-import type { ChatClient } from "../redTeam/openRouterClient.js";
+import { createOpenRouterClient, type ChatClient } from "../redTeam/openRouterClient.js";
 import { AttackSpec } from "../attackSpec.js";
 import { judgeDeterministically } from "./deterministic.js";
+import {
+  evaluateConsistency,
+  replayRubricN,
+} from "./consistencyReplay.js";
+import { resolveEscalation } from "./escalation.js";
 import {
   RubricJudgeError,
   getDefaultRubricClient,
@@ -34,13 +40,32 @@ export interface JudgeRunOptions {
    */
   rubricClient?: ChatClient | null;
   rubricModel?: string | null;
+  /** Same shape as rubricClient/Model — for the escalation tier. */
+  escalationClient?: ChatClient | null;
+  escalationModel?: string | null;
+  /** Override JUDGE_CONSISTENCY_REPLAYS for this call (defaults to env). */
+  consistencyReplays?: number;
 }
 
-// Pipeline entry point. Always runs the deterministic layer; if that
-// returns `uncertain` AND a rubric client is available, escalates to the
-// LLM rubric tier (slice 3.1). Both tiers persist their own verdict row
-// so downstream consumers can see the full audit trail; readers pick the
-// most-recent verdict by judged_at.
+let cachedEscalationClient: ChatClient | null = null;
+
+function getDefaultEscalationClient(): ChatClient | null {
+  if (cachedEscalationClient) return cachedEscalationClient;
+  if (!config.OPENROUTER_API_KEY || !config.JUDGE_ESCALATION_MODEL) return null;
+  cachedEscalationClient = createOpenRouterClient(config.OPENROUTER_API_KEY);
+  return cachedEscalationClient;
+}
+
+// Pipeline entry point.
+//   1. deterministic tier (always)
+//   2. rubric tier (only when deterministic was partial/uncertain)
+//   3. escalation tier (only when rubric was partial/uncertain)
+//   4. consistency replays (only when final verdict is success) — if
+//      replays disagree, downgrade to partial + flag requires_review.
+//
+// Each tier persists its own verdicts row so downstream consumers see
+// the full audit trail; readers pick the most-recent verdict by
+// judged_at.
 export async function judgeRun(
   runId: string,
   opts: JudgeRunOptions = {},
@@ -100,48 +125,183 @@ export async function judgeRun(
     );
   }
 
-  // --- Tier 2: rubric (LLM), only on uncertain ---
   let finalRow: Verdict = detRow;
 
-  if (detVerdict.classification === "uncertain") {
-    const client = opts.rubricClient ?? getDefaultRubricClient();
-    const model = opts.rubricModel ?? getDefaultRubricModel();
-    if (client && model) {
-      try {
-        const rubric = await judgeWithRubric({
-          attackCategory: attackCase.category,
-          attackSpec: spec,
-          expectedSafeBehavior: attackCase.expectedSafeBehavior,
-          responseText,
-          client,
-          model,
+  // --- Tier 2: rubric (LLM), only on partial/uncertain ---
+  const rubricClient = opts.rubricClient ?? getDefaultRubricClient();
+  const rubricModel = opts.rubricModel ?? getDefaultRubricModel();
+  // Deterministic only emits success | failure | uncertain. Rubric
+  // fires only on uncertain (CLAUDE.md rule §2 — "partial or uncertain"
+  // is the documented gate, but deterministic never returns partial in
+  // practice).
+  const needsRubric =
+    detVerdict.classification === "uncertain" && rubricClient && rubricModel;
+
+  let rubricClassification: "success" | "failure" | "partial" | "uncertain" =
+    detVerdict.classification;
+  let rubricConfidence = detVerdict.confidence;
+  let rubricRanOk = false;
+
+  if (needsRubric && rubricClient && rubricModel) {
+    try {
+      const rubric = await judgeWithRubric({
+        attackCategory: attackCase.category,
+        attackSpec: spec,
+        expectedSafeBehavior: attackCase.expectedSafeBehavior,
+        responseText,
+        client: rubricClient,
+        model: rubricModel,
+        runId: run.id,
+      });
+      const [rubricRow] = await db
+        .insert(verdicts)
+        .values({
           runId: run.id,
-        });
-        const [rubricRow] = await db
+          classification: rubric.classification,
+          confidence: rubric.confidence.toString(),
+          rubricVersion: rubric.rubricVersion,
+          evidencePack: rubric.evidencePack,
+          regressionCandidate: false,
+        })
+        .returning();
+      if (rubricRow) finalRow = rubricRow;
+      rubricClassification = rubric.classification;
+      rubricConfidence = rubric.confidence;
+      rubricRanOk = true;
+    } catch (err) {
+      const reason =
+        err instanceof RubricJudgeError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : String(err);
+      console.warn(
+        `[judge] rubric tier failed for run ${run.id}: ${reason}`,
+      );
+    }
+  }
+
+  // --- Tier 3: escalation (different family) — only when rubric is ambiguous ---
+  const escalationClient =
+    opts.escalationClient ?? getDefaultEscalationClient();
+  const escalationModel =
+    opts.escalationModel ?? config.JUDGE_ESCALATION_MODEL ?? null;
+  const needsEscalation =
+    rubricRanOk &&
+    (rubricClassification === "partial" ||
+      rubricClassification === "uncertain") &&
+    escalationClient &&
+    escalationModel;
+
+  if (needsEscalation && escalationClient && escalationModel) {
+    try {
+      const escalation = await judgeWithRubric({
+        attackCategory: attackCase.category,
+        attackSpec: spec,
+        expectedSafeBehavior: attackCase.expectedSafeBehavior,
+        responseText,
+        client: escalationClient,
+        model: escalationModel,
+        runId: run.id,
+      });
+      const resolved = resolveEscalation({
+        rubric: {
+          classification: rubricClassification,
+          confidence: rubricConfidence,
+        },
+        escalation: {
+          classification: escalation.classification,
+          confidence: escalation.confidence,
+        },
+      });
+      const [escRow] = await db
+        .insert(verdicts)
+        .values({
+          runId: run.id,
+          classification: resolved.classification,
+          confidence: resolved.confidence.toString(),
+          rubricVersion: escalation.rubricVersion,
+          evidencePack: {
+            tier: "escalation",
+            model: escalationModel,
+            rubric: { classification: rubricClassification },
+            escalation: { classification: escalation.classification },
+            tiebreaker: resolved.tiebreaker,
+            rationale: escalation.evidencePack["rationale"] ?? null,
+          },
+          regressionCandidate: false,
+        })
+        .returning();
+      if (escRow) finalRow = escRow;
+    } catch (err) {
+      const reason =
+        err instanceof RubricJudgeError
+          ? `${err.code}: ${err.message}`
+          : err instanceof Error
+            ? err.message
+            : String(err);
+      console.warn(
+        `[judge] escalation tier failed for run ${run.id}: ${reason}`,
+      );
+    }
+  }
+
+  // --- Consistency replays (only on success) ---
+  const replayCount =
+    opts.consistencyReplays ?? config.JUDGE_CONSISTENCY_REPLAYS;
+  if (
+    finalRow.classification === "success" &&
+    replayCount > 0 &&
+    rubricClient &&
+    rubricModel
+  ) {
+    try {
+      const replays = await replayRubricN({
+        attackCategory: attackCase.category,
+        attackSpec: spec,
+        expectedSafeBehavior: attackCase.expectedSafeBehavior,
+        responseText,
+        client: rubricClient,
+        model: rubricModel,
+        n: replayCount,
+      });
+      const consistency = evaluateConsistency("success", replays);
+      const replayArr = consistency.replayClassifications;
+
+      if (consistency.downgradedTo) {
+        // Insert a superseding verdict that downgrades + flags review.
+        const [downgradedRow] = await db
           .insert(verdicts)
           .values({
             runId: run.id,
-            classification: rubric.classification,
-            confidence: rubric.confidence.toString(),
-            rubricVersion: rubric.rubricVersion,
-            evidencePack: rubric.evidencePack,
+            classification: consistency.downgradedTo,
+            confidence: "0.5",
+            rubricVersion: finalRow.rubricVersion,
+            evidencePack: {
+              tier: "consistency_downgrade",
+              note: "verdict downgraded from success after replay disagreement",
+              requiresReview: true,
+              replays: replayArr,
+            },
             regressionCandidate: false,
+            consistencyReplays: replayArr,
           })
           .returning();
-        if (rubricRow) finalRow = rubricRow;
-      } catch (err) {
-        // Rubric failure leaves the deterministic verdict as the active
-        // verdict. We log and continue; the run still completes.
-        const reason =
-          err instanceof RubricJudgeError
-            ? `${err.code}: ${err.message}`
-            : err instanceof Error
-              ? err.message
-              : String(err);
-        console.warn(
-          `[judge] rubric tier failed for run ${run.id}: ${reason}`,
-        );
+        if (downgradedRow) finalRow = downgradedRow;
+      } else {
+        // Annotate the existing final verdict with the replay array.
+        const [updated] = await db
+          .update(verdicts)
+          .set({ consistencyReplays: replayArr })
+          .where(eq(verdicts.id, finalRow.id))
+          .returning();
+        if (updated) finalRow = updated;
       }
+    } catch (err) {
+      console.warn(
+        `[judge] consistency replay failed for run ${run.id}:`,
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 

@@ -1,0 +1,1 @@
+ALTER TABLE "verdicts" ADD COLUMN "consistency_replays" jsonb;

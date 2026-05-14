@@ -27,6 +27,14 @@ const EnvSchema = z.object({
   // different model family than RED_TEAM_MUTATOR_MODEL (CLAUDE.md
   // non-negotiable).
   JUDGE_RUBRIC_MODEL: z.string().optional(),
+  // ARCHITECTURE.md §"Judge Strategy" step 3 — escalation model for the
+  // rubric/deterministic disagree case. Must be a different model family
+  // than the rubric tier so a single-family bias can't lock in the
+  // wrong verdict. Empty/undefined => escalation tier disabled.
+  JUDGE_ESCALATION_MODEL: z.string().optional(),
+  // WS-4b — how many consistency replays to perform when a verdict is
+  // success before promoting it to a finding. Set to 0 to disable.
+  JUDGE_CONSISTENCY_REPLAYS: z.coerce.number().int().min(0).default(2),
   // ARCHITECTURE.md documentation tier — routine reports default model.
   // Empty/undefined => POST /findings/document returns 503; programmatic
   // documentFinding() still works when callers pass an explicit client.

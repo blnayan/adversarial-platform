@@ -248,6 +248,10 @@ export const verdicts = pgTable(
     regressionCandidate: boolean("regression_candidate")
       .notNull()
       .default(false),
+    // WS-4b — array of classifications from N consistency replays.
+    // Null when the verdict hasn't gone through the consistency-replay
+    // gate yet (deterministic-only verdicts, or pre-WS-4b rows).
+    consistencyReplays: jsonb("consistency_replays").$type<string[] | null>(),
     judgedAt: timestamp("judged_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
