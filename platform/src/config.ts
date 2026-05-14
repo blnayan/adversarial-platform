@@ -74,6 +74,23 @@ const EnvSchema = z.object({
   // platform is reversibly autonomous per PLAN.md; flip to true after
   // operators are comfortable watching the decisions log.
   ORCHESTRATOR_AUTO_ENABLED: z.coerce.boolean().default(false),
+  // WS-6 — separate kill switch for the Red Team Planner inside the
+  // autonomous tick. Flipping ORCHESTRATOR_AUTO_ENABLED on should NOT
+  // immediately start spending Sonnet money; an operator opts into
+  // planner-in-tick by setting this true AND configuring
+  // RED_TEAM_PLANNER_MODEL. Defaults OFF.
+  ORCHESTRATOR_USE_PLANNER: z.coerce.boolean().default(false),
+  // Auto-mutate-on-approval kill switch (WS — approval gates the Mutator).
+  // When a finding flips to `open` via dual approval, fire the Mutator
+  // against the source attack case to produce variants. Defaults OFF so
+  // flipping ORCHESTRATOR_AUTO_ENABLED on does NOT immediately start
+  // spending OpenRouter money on every approval. Read live from
+  // process.env inside mutateOnApproval so operators can toggle without
+  // restart.
+  ORCHESTRATOR_MUTATE_ON_APPROVAL: z.coerce.boolean().default(false),
+  // How many mutation variants to generate per approval. Floor at 1 so a
+  // misconfig doesn't silently no-op the mutator.
+  MUTATIONS_PER_APPROVAL: z.coerce.number().int().min(1).default(3),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

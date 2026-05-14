@@ -13,6 +13,7 @@ import {
   scheduleNextCampaign,
   type ScheduleResult,
 } from "../services/orchestrator/scheduler.js";
+import type { ChatClient } from "../services/redTeam/openRouterClient.js";
 import { redisConnectionOptions } from "./connection.js";
 
 export const ORCHESTRATOR_TICK_QUEUE_NAME = "orchestrator-tick";
@@ -151,13 +152,45 @@ function autoEnabled(): boolean {
   return raw === "true" || raw === "1";
 }
 
+// Same live-env-read pattern as autoEnabled(): operators flip the planner
+// kill switch without restarting the worker, and the integration test can
+// toggle with vi.stubEnv. The actual gate inside the tick AND-combines this
+// flag with the presence of RED_TEAM_PLANNER_MODEL so an operator who flips
+// ORCHESTRATOR_AUTO_ENABLED on doesn't immediately start spending Sonnet
+// money — they have to opt into the planner separately.
+function usePlannerEnabled(): boolean {
+  const raw = process.env["ORCHESTRATOR_USE_PLANNER"];
+  if (raw === undefined) return config.ORCHESTRATOR_USE_PLANNER;
+  return raw === "true" || raw === "1";
+}
+
+export interface RunOrchestratorTickOptions {
+  /**
+   * Injectable planner client for the integration test. When unset, the
+   * scheduler falls back to getDefaultPlannerClient() which returns null
+   * unless OPENROUTER_API_KEY and RED_TEAM_PLANNER_MODEL are both set.
+   */
+  plannerClient?: ChatClient;
+  /** Injectable planner model id; falls back to RED_TEAM_PLANNER_MODEL. */
+  plannerModel?: string;
+}
+
 // Exported for the integration test — invokes the same logic the worker
 // handler runs. Skips entirely (returns []) when ORCHESTRATOR_AUTO_ENABLED
 // is false so the autonomy kill-switch is enforced at one point.
-export async function runOrchestratorTick(): Promise<OrchestratorDecisionRow[]> {
+export async function runOrchestratorTick(
+  opts: RunOrchestratorTickOptions = {},
+): Promise<OrchestratorDecisionRow[]> {
   if (!autoEnabled()) {
     return [];
   }
+
+  // Compute the planner gate once per tick. The model env is read live too
+  // so an operator can rotate it without restarting; the tick still respects
+  // the kill switch independently.
+  const plannerModelEnv =
+    opts.plannerModel ?? process.env["RED_TEAM_PLANNER_MODEL"];
+  const tickUsePlanner = usePlannerEnabled() && Boolean(plannerModelEnv);
 
   const activeTargets = await db
     .select({ id: targets.id, name: targets.name })
@@ -172,6 +205,13 @@ export async function runOrchestratorTick(): Promise<OrchestratorDecisionRow[]> 
       result = await scheduleNextCampaign({
         targetName: t.name,
         targetVersion,
+        ...(tickUsePlanner
+          ? {
+              usePlanner: true,
+              ...(opts.plannerClient ? { plannerClient: opts.plannerClient } : {}),
+              ...(opts.plannerModel ? { plannerModel: opts.plannerModel } : {}),
+            }
+          : {}),
       });
     } catch (err) {
       if (err instanceof SchedulerError) {

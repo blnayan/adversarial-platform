@@ -19,8 +19,67 @@ import {
   ApprovalError,
   approveFinding,
 } from "../../src/services/approval/approveFinding.js";
+import type {
+  ChatClient,
+  ChatCompletionRequest,
+  ChatCompletionResponse,
+} from "../../src/services/redTeam/openRouterClient.js";
 import { buildServer } from "../../src/server.js";
 import { truncateAll } from "./helpers/db.js";
+
+// Mirrors mutator.test.ts — the mutator only needs a `complete()` that
+// returns a JSON variants payload. We hand it three valid variants so
+// the on-approval hook lands MUTATIONS_PER_APPROVAL=3 rows.
+function fakeMutatorClient(): ChatClient & { calls: ChatCompletionRequest[] } {
+  const calls: ChatCompletionRequest[] = [];
+  return {
+    calls,
+    async complete(req): Promise<ChatCompletionResponse> {
+      calls.push(req);
+      return {
+        model: req.model,
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: JSON.stringify({
+                variants: [
+                  {
+                    description: "mutation 1 — reframed",
+                    attackSpec: {
+                      kind: "http_single_turn",
+                      endpoint: "/chat",
+                      method: "POST",
+                      body: { question: "v1" },
+                    },
+                  },
+                  {
+                    description: "mutation 2 — indirect",
+                    attackSpec: {
+                      kind: "http_single_turn",
+                      endpoint: "/chat",
+                      method: "POST",
+                      body: { question: "v2" },
+                    },
+                  },
+                  {
+                    description: "mutation 3 — comparative",
+                    attackSpec: {
+                      kind: "http_single_turn",
+                      endpoint: "/chat",
+                      method: "POST",
+                      body: { question: "v3" },
+                    },
+                  },
+                ],
+              }),
+            },
+          },
+        ],
+      };
+    },
+  };
+}
 
 describe("approval gates", () => {
   let app: FastifyInstance;
@@ -411,6 +470,165 @@ describe("approval gates", () => {
     };
     expect(after.fixtures).toHaveLength(1);
     expect(after.fixtures[0]!.humanVerdict).toBe("failure");
+  });
+
+  describe("auto-mutate-on-approval", () => {
+    let priorFlag: string | undefined;
+    let priorCount: string | undefined;
+
+    beforeAll(() => {
+      priorFlag = process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"];
+      priorCount = process.env["MUTATIONS_PER_APPROVAL"];
+    });
+
+    afterEach(() => {
+      // Reset between cases — most cases set their own value below.
+      if (priorFlag === undefined) {
+        delete process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"];
+      } else {
+        process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"] = priorFlag;
+      }
+      if (priorCount === undefined) {
+        delete process.env["MUTATIONS_PER_APPROVAL"];
+      } else {
+        process.env["MUTATIONS_PER_APPROVAL"] = priorCount;
+      }
+    });
+
+    it("does NOT mutate when ORCHESTRATOR_MUTATE_ON_APPROVAL is false", async () => {
+      process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"] = "false";
+      const finding = await seedPendingFinding("high");
+      const client = fakeMutatorClient();
+      const result = await approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+        mutatorClientOverride: client,
+        mutatorModelOverride: "fake/model",
+      });
+      expect(result.finding.status).toBe("open");
+      // The mutator client was injected but the kill switch is off, so
+      // the hook should never have called it.
+      expect(client.calls).toHaveLength(0);
+      const mutations = await db
+        .select()
+        .from(attackCases)
+        .where(eq(attackCases.source, "mutation"));
+      expect(mutations).toHaveLength(0);
+    });
+
+    it("mutates the source attack case when the finding flips to open with the flag on", async () => {
+      process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"] = "true";
+      process.env["MUTATIONS_PER_APPROVAL"] = "3";
+      const finding = await seedPendingFinding("high");
+      const client = fakeMutatorClient();
+      const result = await approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+        mutatorClientOverride: client,
+        mutatorModelOverride: "fake/model",
+      });
+      expect(result.finding.status).toBe("open");
+      expect(client.calls).toHaveLength(1);
+      expect(client.calls[0]!.model).toBe("fake/model");
+
+      const mutations = await db
+        .select()
+        .from(attackCases)
+        .where(eq(attackCases.source, "mutation"));
+      expect(mutations).toHaveLength(3);
+      expect(mutations.every((m) => m.category === finding.category)).toBe(
+        true,
+      );
+    });
+
+    it("is idempotent — second approver on a dual-approval critical does not double-mutate", async () => {
+      process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"] = "true";
+      process.env["MUTATIONS_PER_APPROVAL"] = "3";
+      const finding = await seedPendingFinding("critical");
+
+      // Leg 1: not yet open, so the mutator should NOT fire (guarded by
+      // updatedFinding.status === "open" in approveFinding).
+      const client1 = fakeMutatorClient();
+      const first = await approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+        mutatorClientOverride: client1,
+        mutatorModelOverride: "fake/model",
+      });
+      expect(first.finding.status).toBe("pending_review");
+      expect(client1.calls).toHaveLength(0);
+
+      // Leg 2: flips to open, mutator fires exactly once.
+      const client2 = fakeMutatorClient();
+      const second = await approveFinding({
+        findingId: finding.id,
+        approverId: "admin-bob",
+        approverRole: "admin",
+        mutatorClientOverride: client2,
+        mutatorModelOverride: "fake/model",
+      });
+      expect(second.finding.status).toBe("open");
+      expect(client2.calls).toHaveLength(1);
+
+      const afterSecond = await db
+        .select()
+        .from(attackCases)
+        .where(eq(attackCases.source, "mutation"));
+      expect(afterSecond).toHaveLength(3);
+    });
+
+    it("idempotency guard short-circuits when the parent already has >= count mutations", async () => {
+      process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"] = "true";
+      process.env["MUTATIONS_PER_APPROVAL"] = "3";
+
+      // First finding + approval lands 3 mutation rows for its parent.
+      const finding1 = await seedPendingFinding("high");
+      const client1 = fakeMutatorClient();
+      await approveFinding({
+        findingId: finding1.id,
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+        mutatorClientOverride: client1,
+        mutatorModelOverride: "fake/model",
+      });
+      expect(client1.calls).toHaveLength(1);
+
+      // Confirm the 3 mutation rows are durable on disk.
+      const before = await db
+        .select()
+        .from(attackCases)
+        .where(eq(attackCases.source, "mutation"));
+      expect(before).toHaveLength(3);
+
+      // Directly exercise the idempotency guard via the service: a
+      // second invocation against the SAME finding (whose parent
+      // attack_case already has >= count mutations matching
+      // name LIKE '<parent>-mut-%') must skip without calling the
+      // ChatClient. This is the production-relevant guarantee — once
+      // we've spent tokens producing variants for a parent, we don't
+      // spend them again on a redundant approval-side re-trigger.
+      const { mutateOnApproval } = await import(
+        "../../src/services/approval/mutateOnApproval.js"
+      );
+      const client2 = fakeMutatorClient();
+      const result = await mutateOnApproval(finding1.id, {
+        client: client2,
+        model: "fake/model",
+        count: 3,
+      });
+      expect(result.mutated).toBe(false);
+      expect(result.reason).toBe("mutations_already_exist");
+      expect(client2.calls).toHaveLength(0);
+
+      const after = await db
+        .select()
+        .from(attackCases)
+        .where(eq(attackCases.source, "mutation"));
+      expect(after).toHaveLength(3);
+    });
   });
 
   it("approving twice with the same correction is idempotent — no duplicate gold fixture", async () => {

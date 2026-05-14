@@ -9,7 +9,9 @@ import {
 } from "../../db/schema.js";
 import { eventBus } from "../observability/eventBus.js";
 import { promoteFindingToRegression } from "../regression/promote.js";
+import type { ChatClient } from "../redTeam/openRouterClient.js";
 import { learnFromFeedback } from "./learnFromFeedback.js";
+import { mutateOnApproval } from "./mutateOnApproval.js";
 
 export class ApprovalError extends Error {
   public readonly code: string;
@@ -42,6 +44,12 @@ export interface ApproveFindingOptions {
   /** Tests override the gold-set dir to a tmpdir; production defaults
    *  to evals/agents/judge/. */
   goldSetDirOverride?: string;
+  /** Tests inject a stub mutator ChatClient so the on-approval mutate
+   *  hook doesn't hit OpenRouter. Production reads the live env client. */
+  mutatorClientOverride?: ChatClient;
+  /** Tests pin the mutator model; production reads
+   *  RED_TEAM_MUTATOR_MODEL from the live env. */
+  mutatorModelOverride?: string;
 }
 
 export interface ApprovalResult {
@@ -209,6 +217,32 @@ export async function approveFinding(
     } catch (err) {
       console.warn(
         `[approveFinding] auto-promote failed for ${updatedFinding.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  // Auto-mutate-on-approval: when a finding flips to `open` via dual
+  // approval, fire the Red Team Mutator against the source attack case
+  // to produce variants. Approval is the trust gate — "this is a real
+  // exploit, mutate the neighborhood to find more like it." Gated on
+  // ORCHESTRATOR_MUTATE_ON_APPROVAL (default false) so flipping the
+  // autonomous orchestrator on doesn't immediately start spending
+  // OpenRouter money on every approval. Best-effort + idempotent — the
+  // mutateOnApproval service skips when variants already exist for the
+  // parent (handles the dual-approval second-leg case).
+  if (updatedFinding.status === "open") {
+    try {
+      await mutateOnApproval(updatedFinding.id, {
+        ...(opts.mutatorClientOverride
+          ? { client: opts.mutatorClientOverride }
+          : {}),
+        ...(opts.mutatorModelOverride
+          ? { model: opts.mutatorModelOverride }
+          : {}),
+      });
+    } catch (err) {
+      console.warn(
+        `[approveFinding] mutateOnApproval failed for ${updatedFinding.id}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }
