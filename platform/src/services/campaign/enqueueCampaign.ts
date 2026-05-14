@@ -5,7 +5,7 @@ import {
   createAttackQueue,
   enqueueAttack,
 } from "../../queue/attackQueue.js";
-import { surfaceFromSpec } from "../coverage/buildMatrix.js";
+import { surfaceFromSpec } from "../coverageMatrix/buildMatrix.js";
 import { eventBus } from "../observability/eventBus.js";
 
 export class EnqueueCampaignError extends Error {

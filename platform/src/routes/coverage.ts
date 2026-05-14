@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   CoverageError,
   buildCoverageMatrix,
-} from "../services/coverage/buildMatrix.js";
+} from "../services/coverageMatrix/buildMatrix.js";
 
 const Query = z.object({
   targetName: z.string().min(1).max(120),

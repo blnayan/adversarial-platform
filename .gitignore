@@ -1,10 +1,10 @@
 node_modules/
 dist/
-# vitest/jest coverage report outputs only — scoped per package so we don't
-# accidentally ignore source dirs named `coverage` (e.g. the operator UI's
-# /coverage matrix page added in slice 5.9).
-platform/coverage/
-ui/coverage/
+# vitest coverage report outputs only. Anchored paths use `/` so the
+# `railway up` uploader's gitignore parser can't mis-match source dirs
+# named `coverage` (e.g. `platform/src/services/coverage/` for the matrix).
+/platform/coverage/
+/ui/coverage/
 
 # Next.js build artifacts
 .next/

@@ -11,7 +11,7 @@ import {
 } from "../db/schema.js";
 import { AttackSpec } from "./attackSpec.js";
 import { checkCampaignCompletion } from "./campaign/checkCampaignCompletion.js";
-import { surfaceFromSpec } from "./coverage/buildMatrix.js";
+import { surfaceFromSpec } from "./coverageMatrix/buildMatrix.js";
 import { autoDocOnSuccess } from "./documentation/autoDoc.js";
 import { ExecutorError } from "./executors/error.js";
 import { dispatch } from "./executors/index.js";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   CoverageCell,
   CoverageMatrix,
-} from "../../src/services/coverage/buildMatrix.js";
+} from "../../src/services/coverageMatrix/buildMatrix.js";
 import { rankCells } from "../../src/services/orchestrator/coverageSignal.js";
 import type {
   Category,

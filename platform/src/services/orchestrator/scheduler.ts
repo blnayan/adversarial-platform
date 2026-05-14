@@ -11,7 +11,7 @@ import type { Surface } from "../../lib/coverage.js";
 import {
   buildCoverageMatrix,
   type CoverageCell,
-} from "../coverage/buildMatrix.js";
+} from "../coverageMatrix/buildMatrix.js";
 import {
   getDefaultPlannerClient,
   getDefaultPlannerModel,
@@ -98,7 +98,7 @@ export type ScheduleResult =
       decisionId: string;
     };
 
-// Duplicate of services/coverage/buildMatrix.ts surfaceFromSpec — kept local
+// Duplicate of services/coverageMatrix/buildMatrix.ts surfaceFromSpec — kept local
 // so the scheduler doesn't depend on a non-exported helper. If buildMatrix
 // later exports it, fold these together.
 function surfaceFromSpec(spec: unknown): Surface {

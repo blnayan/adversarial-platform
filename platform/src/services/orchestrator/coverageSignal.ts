@@ -1,4 +1,4 @@
-import type { CoverageCell, CoverageMatrix } from "../coverage/buildMatrix.js";
+import type { CoverageCell, CoverageMatrix } from "../coverageMatrix/buildMatrix.js";
 import {
   CATEGORIES,
   type Category,
