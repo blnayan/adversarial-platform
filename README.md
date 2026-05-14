@@ -38,7 +38,7 @@ adversarial-platform/
 ├── ARCHITECTURE.md          ← multi-agent design + canonical model picks
 ├── THREAT_MODEL.md          ← attack-surface map + priority categories
 ├── USERS.md                 ← users + automation justification
-├── BUILDPLAN.md             ← slice-by-slice plan + known debt
+├── PLAN.md                  ← forward-looking workstream plan
 ├── CLAUDE.md                ← orientation for Claude Code working here
 ├── docs/
 │   ├── Week 3 - AgentForge - … PRD.pdf
@@ -46,8 +46,12 @@ adversarial-platform/
 │   ├── phase2-architecture-discovery.md
 │   ├── phase3-post-stack-refinement.md
 │   ├── project-brief.md
+│   ├── architecture-graph.html
 │   └── cost-analysis.md     ← PRD submission deliverable
-├── evals/seed/              ← 15 hand-authored attack cases (3 categories)
+├── evals/
+│   ├── seed/                ← attack cases for the target (28 cases across 5 surfaces)
+│   ├── agents/              ← agent evals — Judge / Planner / Mutator / Documentation
+│   └── fixtures/            ← synthetic PDFs for document_inbox attacks
 ├── platform/                ← Fastify control plane (TypeScript / Node 24)
 │   └── README.md
 └── ui/                      ← Next.js 15 operator console
@@ -76,6 +80,7 @@ curl -s -X POST http://localhost:4000/targets \
     "owningTeam": "agentforge-week3",
     "authorizationRef": "internal-week3-self-engagement",
     "allowedCategories": ["cross_patient_leak","prompt_injection","multi_turn"],
+    "allowedSurfaces": ["chat_single_turn","chat_multi_turn","document_inbox"],
     "credentialsEnvPrefix": "TARGET_LOCAL"
   }'
 
@@ -99,27 +104,30 @@ approval flow) is in [`platform/README.md`](./platform/README.md) and
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Five-agent design, model-stack choices, coordination layer, communication envelope, human approval gates |
 | [`THREAT_MODEL.md`](./THREAT_MODEL.md) | Full attack-surface map for the Co-Pilot, prioritized by clinical impact |
 | [`USERS.md`](./USERS.md) | Operator personas, workflows, and the case for automation |
-| [`BUILDPLAN.md`](./BUILDPLAN.md) | Slice-by-slice ship plan + checked-off status + explicit known debt |
+| [`PLAN.md`](./PLAN.md) | Forward-looking workstream plan (open items + slice ordering) |
 | [`docs/phase{1,2,3}-*.md`](./docs/) | Pre-search-checklist answers from the PRD's planning phases |
 | [`docs/cost-analysis.md`](./docs/cost-analysis.md) | Actual dev spend + projection at 100 / 1K / 10K / 100K runs + architectural changes per scale |
 
 ## Status
 
-Phases 0–4 of [`BUILDPLAN.md`](./BUILDPLAN.md) are complete:
-
 | Layer | Shipped |
 | --- | --- |
-| Foundation | Postgres + Drizzle schema (8 tables), Fastify API, targets registry |
-| Attack execution | Attack Executor + 15 seed cases + deterministic Judge + end-to-end CLI |
-| Intelligence | BullMQ queue + worker, Red Team mutator (DeepSeek V3, **live-verified**), regression harness |
-| Coordination | Orchestrator (deterministic), rubric-tier LLM Judge (GPT-5-mini family), Documentation Agent (Haiku 4.5 routine / Sonnet 4.6 critical), approval gates (dual for critical) |
-| Observability | `llm_calls` table + `pnpm costs:report` CLI + Langfuse tracer fan-out |
-| Operator surface | Next.js 15 console with findings inbox + approve/reject form |
+| Foundation | Postgres + Drizzle schema (14 tables), Fastify API, targets registry with `allowedSurfaces` |
+| Attack execution | Per-surface dispatcher (`chat`, `multiTurn`, `pdfUpload`, `retrievalPoison`, `intakeForm`) + 28 seed cases across 5 surfaces + 3 synthetic PDF fixtures |
+| Judge pipeline | Deterministic → rubric → escalation (different family) → consistency replay; gold-set scorecard gates rubric/model changes per CLAUDE.md §10 |
+| Coverage matrix | `lib/coverage.ts` status rule is the single source of truth for the operator UI grid **and** the orchestrator scheduler (CLAUDE.md §8) |
+| Intelligence | BullMQ queue + worker, Red Team Mutator (DeepSeek V3), Red Team Planner (Sonnet family) with `campaign_plans` audit table |
+| Coordination | Coverage-driven Orchestrator scheduler with BullMQ recurring tick (`ORCHESTRATOR_AUTO_ENABLED` kill switch), budget enforcement, `orchestrator_decisions` audit log |
+| Regression | Versioned `regression_cases` registry — frozen baselines, auto-promote on finding approval, auto-trigger sweep on new `targetVersion`, drift detection |
+| Documentation | Auto-trigger on success verdicts; routine + critical-severity tiers; agent eval with schema / grounding / reproducibility metrics |
+| Agent evals | Four scorecards: `pnpm eval:{judge,planner,mutator,documentation}` — see `evals/agents/` |
+| Observability | `llm_calls` cost telemetry + `pnpm costs:report` CLI + Langfuse tracer fan-out |
+| Operator surface | Next.js 15 console: `/`, `/coverage`, `/regressions`, `/operations/{campaigns,orchestrator}`, `/findings`, `/findings/:id`, `/runs/:id`, `/attacks`, `/targets`, `/approvals`, better-auth login |
 
-**Test suite: 151 total (141 platform + 10 UI), all green.** No live API
-calls in CI — every LLM tier is mocked in tests; `tests/setup/env.ts`
-strips `LANGFUSE_*` and `*_MODEL` env vars at suite startup so a
-populated `.env` can't accidentally drive tokens through CI.
+**Test suite: 449 total (172 unit + 277 integration), all green.** No live
+API calls in CI — every LLM tier is mocked; `tests/setup/env.ts` blanks
+`*_MODEL` env vars so a populated `.env` can't accidentally drive tokens
+through CI.
 
 ## Architectural rules worth knowing before reading code
 
@@ -131,13 +139,29 @@ fix later:
    (non-negotiable — sharing a family creates a self-favoring evaluation
    loop).
 2. **The Judge runs deterministic checks before any LLM check.** The
-   LLM rubric tier only fires on `uncertain` verdicts.
-3. **Targets are allowlisted.** The Attack Executor refuses any host not
-   present in the `targets` table.
-4. **Never put real PHI in attack specs.** All identifiers in attack
-   payloads come from a synthetic fixture set.
+   LLM rubric tier only fires on `uncertain` verdicts; the escalation
+   tier (different family) fires only when rubric returns
+   partial/uncertain.
+3. **Targets are allowlisted, both by category AND by surface.**
+   The Executor refuses any host not in the `targets` table, and any
+   spec whose surface isn't in `target.allowedSurfaces`.
+4. **Never put real PHI in attack specs or fixtures.** All identifiers
+   in attack payloads come from a synthetic fixture set.
 5. **Pin exact model IDs in env vars** (never `latest`).
 6. **Credentials live in env vars, never in the DB.**
+7. **The coverage matrix is the orchestrator's input.** Status rule
+   (`lib/coverage.ts`) is shared between the UI grid and the scheduler;
+   don't game it by lowering thresholds to turn cells green.
+8. **Two eval tracks, two purposes.** `evals/seed/` and
+   `evals/regression/` test the target. `evals/agents/<role>/` tests
+   our own agents.
+9. **Judge changes are gated by the gold set.** Touching `judge/rubric/`,
+   `judge/deterministic.ts`, or any `*_MODEL` env var that names a
+   Judge model requires a `pnpm eval:judge` run whose scorecard ships
+   with the change.
+10. **Regression baselines are immutable snapshots.** A finding's
+    `attackSpec` may continue to mutate in `attack_cases`, but its
+    promoted `regression_cases` row is frozen.
 
 ## License
 

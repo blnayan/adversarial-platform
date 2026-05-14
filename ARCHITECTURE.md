@@ -162,12 +162,14 @@ Short version:
 
 | Service | Purpose |
 |---|---|
-| Run Store (`Postgres`) | Canonical storage for campaigns, runs, verdicts, findings, regressions, approvals, and lineage |
-| Durable Queue | Reliable handoff between agents, retries, timeout handling, and scheduled work |
-| Artifact Store | Stores payloads, transcripts, screenshots, uploaded files, and report attachments |
+| Run Store (`Postgres`) | Canonical storage. Core tables: `targets`, `attack_cases`, `campaigns`, `runs`, `verdicts`, `findings`, `approvals`, `llm_calls`. Added later: `run_turns` (per-turn forensics for multi-turn), `regression_cases` (frozen baselines), `campaign_plans` (planner audit, 1:1 with campaigns), `orchestrator_decisions` (one row per scheduler tick). Surface-level allowlists live on `targets.allowed_categories` and `targets.allowed_surfaces`. |
+| Coverage Matrix | A `(threat-model category × target surface)` projection over the Run Store. The status rule (`uncovered`/`partial`/`covered`/`regressed`) lives in `platform/src/lib/coverage.ts` and is the **single source of truth** consumed by both the operator UI grid and the orchestrator scheduler (CLAUDE.md §8). |
+| Durable Queue | Reliable handoff between agents, retries, timeout handling, and scheduled work. Houses the BullMQ recurring `orchestrator-tick` job (gated by `ORCHESTRATOR_AUTO_ENABLED`). |
+| Artifact Store | Stores payloads, transcripts, screenshots, uploaded files, and report attachments. PDF fixtures used by `pdf_upload` attacks live under `evals/fixtures/pdfs/`. |
 | Trace Layer (`Langfuse`) | Inter-agent traces, cost telemetry, and timing visibility |
-| Regression Harness | Versioned replay of confirmed exploit cases against new target versions |
+| Regression Harness | Versioned replay of confirmed exploit cases against new target versions. Auto-promotes findings into `regression_cases` on approval; auto-triggers a sweep when a run lands at a previously-unseen `target_version`. Server-derived `drift` boolean on every regression case. |
 | Approval Workflow | Human review for critical findings, rubric changes, and remediation workflows |
+| Agent Evals | Per-role scorecards under `evals/agents/<role>/`. Four roles shipped: Judge (gold-set agreement, CI-gated at 0.9), Red Team Planner (refusal rate ≤ 0.05, schema validity ≥ 0.9), Red Team Mutator (diversity ≥ 0.4, intent preservation ≥ 0.85), Documentation Agent (schema / grounding / reproducibility ≥ 0.9 each). Run via `pnpm eval:<role>`. |
 
 ## Agent Interaction Diagram
 

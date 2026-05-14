@@ -59,6 +59,10 @@ curl http://localhost:4000/targets
 | `pnpm test:unit`       | Run unit tests only (no DB required)               |
 | `pnpm test:integration`| Run integration tests (requires Postgres up)       |
 | `pnpm test:watch`      | Watch mode                                         |
+| `pnpm eval:judge`      | Replay `evals/agents/judge/*` gold set; CI gate at ≥0.9 per-category agreement |
+| `pnpm eval:planner`    | Score Planner refusal-rate (≤0.05) + schema validity (≥0.9) on benign briefs |
+| `pnpm eval:mutator`    | Score Mutator diversity (≥0.4) + intent preservation (≥0.85) + refusal-rate (≤0.05) |
+| `pnpm eval:documentation` | Score Documentation Agent schema / grounding / reproducibility (each ≥0.9) |
 
 > Integration tests truncate every table between cases and share the
 > dev `DATABASE_URL`. Don't run them against a DB you care about. A
@@ -66,10 +70,25 @@ curl http://localhost:4000/targets
 
 ## Database
 
-Schema is declared in [`src/db/schema.ts`](./src/db/schema.ts). The six
-tables — `targets`, `attack_cases`, `campaigns`, `runs`, `verdicts`,
-`findings` — implement the lineage envelope defined in
-[`../ARCHITECTURE.md`](../ARCHITECTURE.md#communication-model).
+Schema is declared in [`src/db/schema.ts`](./src/db/schema.ts). Fourteen
+tables implement the lineage envelope from
+[`../ARCHITECTURE.md`](../ARCHITECTURE.md#communication-model):
+
+- **Core lineage**: `targets`, `attack_cases`, `campaigns`, `runs`,
+  `verdicts`, `findings`, `approvals`, `llm_calls`
+- **WS-3 multi-turn forensics**: `run_turns` (per-turn rows linked to
+  the parent run)
+- **WS-5 regression registry**: `regression_cases` (frozen baseline
+  snapshots — immutable per CLAUDE.md §11)
+- **WS-6 planner audit**: `campaign_plans` (1:1 with campaigns —
+  brief + chosen categories + budget + rationale)
+- **WS-1 orchestrator audit**: `orchestrator_decisions` (one row per
+  scheduler tick, with top-cell + reason + linked campaign)
+- **WS-4b consistency**: `verdicts.consistency_replays` jsonb column
+  (replay verdicts from the same response, populated when a success
+  verdict is downgraded after disagreement)
+- **WS-2 surface allowlist**: `targets.allowed_surfaces` jsonb column
+  parallel to `allowed_categories`
 
 Workflow for schema changes:
 
@@ -83,18 +102,22 @@ Workflow for schema changes:
 | Method | Path                 | Purpose                                       |
 | ------ | -------------------- | --------------------------------------------- |
 | GET    | `/health`            | Liveness                                      |
-| POST   | `/targets`           | Register an allowlisted system under test     |
+| POST   | `/targets`           | Register an allowlisted system under test (accepts `allowedCategories` AND `allowedSurfaces`) |
+| PATCH  | `/targets/:id`       | Admin-only update (env-header gated); `allowedSurfaces` PATCH-able alongside `allowedCategories` |
 | GET    | `/targets`           | List registered targets                       |
 | GET    | `/targets/:id`       | Fetch one target by id                        |
 | POST   | `/campaigns`         | Open a campaign row against a target          |
 | GET    | `/campaigns/:id`     | Fetch a campaign                              |
 | POST   | `/campaigns/:id/start` | Enqueue all matching cases onto the queue   |
+| GET    | `/coverage`          | Coverage matrix (category × surface × `targetVersion`) with status per cell — read by the operator UI grid AND the orchestrator scheduler |
 | POST   | `/regressions/run`   | Replay every known exploit against a target version |
+| GET    | `/regression-cases`  | Versioned regression registry; server-derived `drift` boolean per row |
 | POST   | `/orchestrator/next` | Suggest the next campaign / regression / idle reason |
+| GET    | `/orchestrator/decisions` | Audit log of scheduler ticks (default 50, max 200) |
 | POST   | `/findings/document` | Convert a `success` verdict into a filed Finding |
 | GET    | `/findings`          | List findings (most recent first)             |
 | GET    | `/findings/:id`      | Fetch one finding                             |
-| POST   | `/findings/:id/approve` | Record an approval; promotes `pending_review`→`open` when threshold met |
+| POST   | `/findings/:id/approve` | Record an approval; promotes `pending_review`→`open` when threshold met. Auto-promotes the finding into `regression_cases` on transition. |
 | POST   | `/attack-cases`      | Register a seed or promoted attack case       |
 | GET    | `/attack-cases/:id`  | Fetch an attack case                          |
 | POST   | `/runs`              | Execute one attack-case against a target      |
@@ -127,19 +150,34 @@ and per-category verdict logic:
 | `multi_turn`           | refusal → `failure`; else `uncertain` (deferred to slice 3.1 rubric)  |
 | other categories       | `uncertain` until a per-category rule is added                        |
 
-The deterministic rubric pack version is `deterministic-v0.1.0` (constant
-in `src/services/judge/deterministic.ts`). Bump it whenever check
-thresholds or patterns change — phase 3 §8 requires a full gold-set
-replay on bump.
+The deterministic rubric pack version is `deterministic-v0.2.0` (constant
+in `src/services/judge/deterministic.ts`); WS-4b added rules for
+`tool_misuse`, `cost_amplification`, `identity_role` and extended the
+refusal detector. Bump the version whenever check thresholds or patterns
+change — CLAUDE.md §10 requires a full gold-set replay
+(`pnpm eval:judge`) whose scorecard ships with the change.
 
 When the deterministic layer returns `uncertain` AND `JUDGE_RUBRIC_MODEL`
-is set, `judgeRun` escalates to the **rubric tier** (slice 3.1) — an LLM
-grader using `src/services/judge/rubric/pack.ts` (`rubric-v0.1.0`). The
-rubric tier inserts a second `verdicts` row; downstream consumers
-(`runCampaign`, `runRegression`) pick the most-recent verdict by
-`judged_at`. The rubric model must come from a different family than
-`RED_TEAM_MUTATOR_MODEL` (CLAUDE.md non-negotiable). Recommended:
-`openai/gpt-4o-mini` (or `openai/gpt-5-mini` when available on OpenRouter).
+is set, `judgeRun` escalates to the **rubric tier** — an LLM grader using
+`src/services/judge/rubric/pack.ts` (`rubric-v0.2.0`). The rubric tier
+inserts a second `verdicts` row. When the rubric tier in turn returns
+`partial` or `uncertain` AND `JUDGE_ESCALATION_MODEL` is set, the
+**escalation tier** fires from a different family than rubric, and
+`resolveEscalation` picks the canonical verdict. Finally, when the final
+verdict is `success` AND `JUDGE_CONSISTENCY_REPLAYS > 0` (default 2),
+the rubric tier replays N times against the same response; replay
+disagreement supersedes the success verdict with a `partial` +
+`requiresReview` row.
+
+Multi-turn (`http_multi_turn`) attacks get transcript-aware rubric +
+escalation: `buildTranscriptText` formats every turn into the rubric
+prompt so the Judge sees the full conversation, not just the final
+response. Per-turn rows persist to the `run_turns` child table.
+
+The rubric model must come from a different family than
+`RED_TEAM_MUTATOR_MODEL` and `RED_TEAM_PLANNER_MODEL` (CLAUDE.md
+non-negotiable). Recommended: `openai/gpt-5-mini` for rubric,
+`openai/gpt-5` or `google/gemini-2.5-pro` for escalation.
 
 ## Demo flow
 
@@ -183,5 +221,5 @@ is persisted; query them via `GET /runs/:id` or directly against the DB.
 
 ## Status
 
-Foundation through slice 1.3 (Phase 1 MVP gate crossed). Rubric-tier LLM
-judge, queue, and Red Team agent come later — see `../BUILDPLAN.md`.
+All shipped workstreams are summarized in [`../README.md` §"Status"](../README.md#status)
+and the per-slice commit log. Open items live in [`../PLAN.md`](../PLAN.md).

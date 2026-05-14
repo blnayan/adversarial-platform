@@ -1,5 +1,27 @@
 # PLAN — Address Grader Feedback on Adversarial Platform
 
+## Status
+
+**All workstreams in this plan are shipped** (commits `0b0b682..HEAD`):
+
+| Workstream | Slice | Commit |
+| --- | --- | --- |
+| WS-4a — Judge gold set + agreement script + CI gate | one | `b31e6c3` |
+| Coverage Matrix slice | one | `a76d42f` |
+| WS-4b — consistency replay + checks + escalation | one | `05d2d6a` |
+| WS-5 — versioned regression registry + auto-trigger | one | `27f9a7a` |
+| WS-1 — orchestrator scheduler + BullMQ tick + decisions log | two | `c90f2a0`, `1af0ae2` |
+| WS-6 — Red Team Planner + planner eval + mutator eval | three | `c2982af`, `7fcd61c`, `f3c8acd` |
+| WS-2 — four new spec kinds + per-surface executors | five | `547546a`, `67f5eca`, `0147eec`, `6640afe`, `077a301` |
+| WS-3 — real multi-turn execution + transcript-aware judging | one | `5a866c6` |
+| Documentation eval — schema + grounding + reproducibility | one | `c537429` |
+
+Test totals at HEAD: **449** (172 unit + 277 integration). Typecheck clean
+on platform + ui. The doc below is preserved as the planning record; the
+shipped state is the source of truth.
+
+---
+
 ## Context
 
 The grader confirmed the MVP foundation is solid (orchestration separation,

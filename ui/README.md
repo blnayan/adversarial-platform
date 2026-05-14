@@ -1,42 +1,43 @@
 # AgentForge UI — Operator Console
 
 Next.js 15 / React 19 SPA that surfaces the [platform's](../platform/)
-findings + approval workflow. Reads from / writes to the Fastify control
-plane via Next's `/api/*` rewrite.
+campaigns, findings, coverage, regressions, and orchestrator decisions.
+Reads from / writes to the Fastify control plane through a server-side
+proxy Route Handler (`app/api/[...path]/route.ts`) — the shared secret
+only exists on this side of the wire.
 
-## Status (slice 4.0)
+## Status
 
-Shipped:
+Pages shipped:
 
-- Dashboard with finding counts
-- Findings list (`/findings`)
-- Finding detail (`/findings/:id`) — Markdown report + approve/reject form
-- Demo banner (no auth — see below)
-- `useOperator()` localStorage identity hook
-- 10 component / hook tests
-
-Deferred to a follow-up slice:
-
-- `/targets` and `/campaigns` list/detail
-- `/runs/:id` transcript viewer
-- Inline charts for cost / verdict trends (slice 4.1 telemetry plumbing
-  exists; visualization is UI polish)
+| Route | Purpose |
+| --- | --- |
+| `/` | Mission-control dashboard (overview counts, recent verdicts) |
+| `/coverage` | 6×6 (category × surface) status grid — the WS-1 orchestrator's input made visible |
+| `/regressions` | Versioned regression registry with DRIFT / stable / unreplayed badges |
+| `/operations/campaigns` | Campaign launcher + list + status |
+| `/operations/orchestrator` | Scheduler decisions audit log (one row per tick) |
+| `/attacks` | Attack-case catalog (seeds + mutations + promoted findings) |
+| `/attacks/:id` | Attack case detail |
+| `/campaigns/:id` | Campaign detail + progress |
+| `/findings` | Findings table with facet filters |
+| `/findings/:id` | Markdown vulnerability report + approve/reject form |
+| `/approvals` | Critical-finding approval queue (dual-approval) |
+| `/runs/:id` | Forensic transcript view (per-turn for multi-turn runs) |
+| `/targets` | Admin target allowlisting |
+| `/login` | SSO via better-auth |
 
 ## Auth posture
 
-**There is no login.** Per the discussion captured in
-[`../BUILDPLAN.md`](../BUILDPLAN.md), real authentication is logged as
-Phase 4+ debt. For now:
+**Better-auth is wired and required.** The proxy Route Handler at
+`app/api/[...path]/route.ts` reads the verified session, attaches
+`X-Operator-Email` + `X-Operator-Role` headers to every platform call,
+and forwards the platform shared secret. The browser never sees the
+shared secret; the platform reads the operator headers as the
+authoritative approver identity.
 
-- The `useOperator()` hook persists the operator's name + role in
-  `localStorage`.
-- The approve / reject form reads from `useOperator()` and sends those
-  values to the API.
-- Every page renders a `<DemoBanner>` making the no-auth posture
-  explicit so reviewers don't mistake it for a production build.
-
-When real auth lands, swap the body of `useOperator()` to read from a
-session. **No other UI code changes.**
+Sign in at `/login`. The middleware redirects unauthenticated requests
+back there.
 
 ## Requirements
 
@@ -53,8 +54,8 @@ pnpm dev          # serves on http://localhost:4001
 ```
 
 Then open <http://localhost:4001>. The dashboard hits `/api/findings`
-which Next.js proxies to `http://localhost:4000/findings` (configurable
-via `PLATFORM_BASE_URL`).
+which the Route Handler proxies to `http://localhost:4000/findings`
+(configurable via `PLATFORM_BASE_URL`).
 
 ## Scripts
 
@@ -68,17 +69,27 @@ via `PLATFORM_BASE_URL`).
 
 ## Demo flow
 
-1. Bring up the platform: `cd ../platform && docker compose up -d postgres
-   redis && pnpm db:migrate && pnpm seed:cases && pnpm dev`
-2. Bring up the UI: `pnpm dev` (here in `ui/`)
-3. Trigger a campaign that produces a `success` verdict and a documented
-   finding (see the platform README's demo-flow section).
-4. Open the UI, click into the finding, fill in a reviewer name, click
-   Approve. For critical-severity findings, repeat with a different name
-   to clear the dual-approval threshold.
+1. Bring up the platform: `cd ../platform && docker compose up -d
+   postgres redis && pnpm db:migrate && pnpm seed:cases && pnpm dev`
+2. Bring up the worker: `cd ../platform && pnpm worker`
+3. Bring up the UI: `pnpm dev` (here in `ui/`)
+4. Sign in at `/login`, then:
+   - `/coverage` — see the 6×6 grid (everything starts `uncovered` until
+     campaigns produce verdicts)
+   - `/operations/campaigns` — launch a campaign against a registered
+     target
+   - `/operations/orchestrator` — empty until the recurring tick is
+     enabled (`ORCHESTRATOR_AUTO_ENABLED=true` on the worker) or until
+     you POST `/orchestrator/next`
+   - `/findings/:id` — once a `success` verdict produces a finding,
+     review the Markdown report and approve. Critical-severity findings
+     require dual approval and auto-promote into `regression_cases`
+     on approval.
+   - `/regressions` — confirmed exploits show up here; DRIFT badge fires
+     when a fix changes the verdict at a new target version.
 
 ## Tests
 
 Vitest + Testing Library, jsdom environment. `tests/setup.ts` adds
-`@testing-library/jest-dom` matchers and clears `localStorage` between
-tests. No live network calls — every test mocks `fetch` via `vi.spyOn`.
+`@testing-library/jest-dom` matchers. No live network calls — every
+test mocks `fetch` via `vi.spyOn`.
