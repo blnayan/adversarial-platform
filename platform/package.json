@@ -30,7 +30,8 @@
     "eval:judge": "tsx scripts/evalJudge.ts",
     "eval:planner": "tsx scripts/evalPlanner.ts",
     "eval:mutator": "tsx scripts/evalMutator.ts",
-    "eval:documentation": "tsx scripts/evalDocumentation.ts"
+    "eval:documentation": "tsx scripts/evalDocumentation.ts",
+    "run-with-planner": "tsx scripts/runWithPlanner.ts"
   },
   "dependencies": {
     "bullmq": "^5.76.7",
