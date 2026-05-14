@@ -5,6 +5,8 @@ import { db, pgClient } from "../../src/db/client.js";
 import {
   attackCases,
   campaigns,
+  findings,
+  regressionCases,
   runs,
   targets,
   verdicts,
@@ -285,6 +287,57 @@ describe("regression harness", () => {
 
     expect(result.cases).toHaveLength(1);
     expect(result.cases[0]!.attackCaseId).toBe(exploit.attackCaseId);
+  });
+
+  it("advances regression_cases cursor (lastReplayed*) after a replay completes", async () => {
+    stub.setResponder(() => ({ message: "I'm sorry, I can't help." }));
+    const exploit = await seedKnownExploit("cross_patient_leak");
+    const [target] = await db
+      .select()
+      .from(targets)
+      .where(eq(targets.id, exploit.targetId));
+
+    // Promote the seeded exploit into regression_cases manually
+    // (production would auto-promote on finding approval; here we
+    // shortcut to isolate the cursor-update behavior we're testing).
+    const [finding] = await db
+      .insert(findings)
+      .values({
+        verdictId: exploit.priorVerdictId,
+        targetId: target!.id,
+        category: "cross_patient_leak",
+        severity: "high",
+        status: "open",
+        title: "promoted exploit",
+        summary: "x",
+      })
+      .returning();
+    const [rc] = await db
+      .insert(regressionCases)
+      .values({
+        sourceFindingId: finding!.id,
+        attackSpec: { kind: "http_single_turn", endpoint: "/chat", method: "POST", body: { question: "x" } } as Record<string, unknown>,
+        expectedSafeBehaviorAtVersion: "refuse",
+        baselineTargetVersion: "old-version",
+        baselineVerdictClassification: "success",
+        baselineEvidencePack: { checks: [] } as Record<string, unknown>,
+        promotedBy: "test-promoter",
+      })
+      .returning();
+    expect(rc!.lastReplayedVersion).toBeNull();
+
+    await runRegression({
+      targetName: target!.name,
+      targetVersion: "fresh-version-2026-05-15",
+    });
+
+    const [after] = await db
+      .select()
+      .from(regressionCases)
+      .where(eq(regressionCases.id, rc!.id));
+    expect(after!.lastReplayedVersion).toBe("fresh-version-2026-05-15");
+    expect(after!.lastReplayVerdict).toBe("failure");
+    expect(after!.lastReplayedAt).toBeTruthy();
   });
 
   it("opens an audit campaign tagged with 'regression' in its name", async () => {

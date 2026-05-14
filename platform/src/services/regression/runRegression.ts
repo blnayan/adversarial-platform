@@ -3,6 +3,8 @@ import { db } from "../../db/client.js";
 import {
   attackCases,
   campaigns,
+  findings,
+  regressionCases,
   runs,
   targets,
   verdicts,
@@ -169,6 +171,40 @@ export async function runRegression(
         status = priorClassification === "success" ? "still_open" : "reopened";
       } else if (newClassification !== null) {
         status = "fixed";
+      }
+
+      // WS-5 cursor update: advance the regression_cases row(s) that
+      // were promoted from this attack case so /regressions and the
+      // drift signal reflect the latest replay. Match by walking the
+      // promoted finding chain — regression_case.sourceFindingId →
+      // finding.verdictId → verdict.runId → run.attackCaseId. Multiple
+      // findings can share an attack case across versions, so update
+      // every matching regression_case row. Best-effort: any failure
+      // here is logged but doesn't poison the sweep result.
+      if (newClassification !== null) {
+        try {
+          const sourceRows = await db
+            .select({ regressionId: regressionCases.id })
+            .from(regressionCases)
+            .innerJoin(findings, eq(findings.id, regressionCases.sourceFindingId))
+            .innerJoin(verdicts, eq(verdicts.id, findings.verdictId))
+            .innerJoin(runs, eq(runs.id, verdicts.runId))
+            .where(eq(runs.attackCaseId, c.id));
+          for (const row of sourceRows) {
+            await db
+              .update(regressionCases)
+              .set({
+                lastReplayedVersion: opts.targetVersion,
+                lastReplayedAt: new Date(),
+                lastReplayVerdict: newClassification,
+              })
+              .where(eq(regressionCases.id, row.regressionId));
+          }
+        } catch (err) {
+          console.warn(
+            `[runRegression] failed to update regression_cases cursor for ${c.id}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       }
 
       results.push({
