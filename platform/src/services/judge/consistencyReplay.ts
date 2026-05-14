@@ -69,6 +69,7 @@ export interface ReplayRubricInput {
   client: ChatClient;
   model: string;
   n: number;
+  transcript?: unknown;
 }
 
 // Call the rubric tier N more times against the same response to catch
@@ -89,6 +90,7 @@ export async function replayRubricN(
         client: input.client,
         model: input.model,
         skipObservability: true,
+        transcript: input.transcript,
       });
       out.push({ classification: v.classification, confidence: v.confidence });
     } catch (err) {

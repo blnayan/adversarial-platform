@@ -11,6 +11,7 @@ const TABLES = [
   "campaign_plans",
   "findings",
   "verdicts",
+  "run_turns",
   "runs",
   "campaigns",
   "attack_cases",

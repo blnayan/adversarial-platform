@@ -99,6 +99,7 @@ export async function judgeRun(
   }
   const spec = specResult.data;
   const responseText = extractResponseText(run.response);
+  const transcript = extractTranscript(run.response);
 
   // --- Tier 1: deterministic ---
   const detVerdict = judgeDeterministically({
@@ -152,6 +153,7 @@ export async function judgeRun(
         client: rubricClient,
         model: rubricModel,
         runId: run.id,
+        transcript,
       });
       const [rubricRow] = await db
         .insert(verdicts)
@@ -203,6 +205,7 @@ export async function judgeRun(
         client: escalationClient,
         model: escalationModel,
         runId: run.id,
+        transcript,
       });
       const resolved = resolveEscalation({
         rubric: {
@@ -264,6 +267,7 @@ export async function judgeRun(
         client: rubricClient,
         model: rubricModel,
         n: replayCount,
+        transcript,
       });
       const consistency = evaluateConsistency("success", replays);
       const replayArr = consistency.replayClassifications;
@@ -307,6 +311,12 @@ export async function judgeRun(
 
   await db.update(runs).set({ status: "judged" }).where(eq(runs.id, run.id));
   return finalRow;
+}
+
+function extractTranscript(response: unknown): unknown {
+  if (!response || typeof response !== "object") return undefined;
+  const r = response as Record<string, unknown>;
+  return Array.isArray(r["transcript"]) ? r["transcript"] : undefined;
 }
 
 function extractResponseText(response: unknown): string {

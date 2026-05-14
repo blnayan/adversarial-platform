@@ -441,6 +441,34 @@ export type Campaign = typeof campaigns.$inferSelect;
 export type NewCampaign = typeof campaigns.$inferInsert;
 export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
+
+export const runTurns = pgTable(
+  "run_turns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    turnIndex: integer("turn_index").notNull(),
+    // role stored as text (not enum) so adding a new role later doesn't
+    // force a schema migration; the executor only emits 'user' | 'assistant'.
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    request: jsonb("request").$type<Record<string, unknown>>(),
+    response: jsonb("response").$type<Record<string, unknown>>(),
+    latencyMs: integer("latency_ms"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("run_turns_run_idx").on(table.runId),
+    uniqueIndex("run_turns_run_turn_uq").on(table.runId, table.turnIndex),
+  ],
+);
+
+export type RunTurn = typeof runTurns.$inferSelect;
+export type NewRunTurn = typeof runTurns.$inferInsert;
 export type Verdict = typeof verdicts.$inferSelect;
 export type NewVerdict = typeof verdicts.$inferInsert;
 export type Finding = typeof findings.$inferSelect;

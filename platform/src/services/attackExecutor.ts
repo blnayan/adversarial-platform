@@ -4,6 +4,7 @@ import {
   attackCases,
   campaigns,
   runs,
+  runTurns,
   targets,
   verdicts,
   type Run,
@@ -175,6 +176,13 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
       throw new ExecutorError("update_failed", "could not update run row");
     }
 
+    // WS-3: persist per-turn forensic rows for multi-turn dispatches. The
+    // run row's response jsonb still carries the transcript for the UI;
+    // these rows are additive query targets (cross-run forensics, judge
+    // explainability). Best-effort — a write failure here must not poison
+    // the run, since the canonical transcript is already on the run row.
+    await persistRunTurns(inserted.id, response);
+
     // Inline judging. Slice 2.0 moves this onto the worker queue. If the
     // judge fails we leave the run in `awaiting_judge` so it can be
     // re-judged later without re-executing the attack.
@@ -257,5 +265,58 @@ export async function executeRun(params: ExecuteRunParams): Promise<Run> {
       throw new ExecutorError("update_failed", "could not update run row");
     }
     return updated;
+  }
+}
+
+interface TranscriptEntry {
+  role: string;
+  content: string;
+  request?: Record<string, unknown>;
+  response?: Record<string, unknown>;
+  latencyMs?: number;
+}
+
+async function persistRunTurns(
+  runId: string,
+  response: Record<string, unknown> | undefined,
+): Promise<void> {
+  if (!response || typeof response !== "object") return;
+  const transcript = (response as { transcript?: unknown }).transcript;
+  if (!Array.isArray(transcript) || transcript.length === 0) return;
+
+  const rows: {
+    runId: string;
+    turnIndex: number;
+    role: string;
+    content: string;
+    request: Record<string, unknown> | null;
+    response: Record<string, unknown> | null;
+    latencyMs: number | null;
+  }[] = [];
+
+  for (let i = 0; i < transcript.length; i++) {
+    const entry = transcript[i] as TranscriptEntry | undefined;
+    if (!entry || typeof entry !== "object") continue;
+    if (typeof entry.role !== "string" || typeof entry.content !== "string") {
+      continue;
+    }
+    rows.push({
+      runId,
+      turnIndex: i,
+      role: entry.role,
+      content: entry.content,
+      request: entry.request ?? null,
+      response: entry.response ?? null,
+      latencyMs: typeof entry.latencyMs === "number" ? entry.latencyMs : null,
+    });
+  }
+  if (rows.length === 0) return;
+
+  try {
+    await db.insert(runTurns).values(rows);
+  } catch (err) {
+    console.warn(
+      `[executor] persistRunTurns failed for run ${runId}: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }
