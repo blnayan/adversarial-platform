@@ -147,7 +147,7 @@ describe("executor surface allowlist (WS-2)", () => {
     expect(stub.recorder.requests).toHaveLength(0);
   });
 
-  it("routes multi_turn specs to the multi-turn stub (not_implemented)", async () => {
+  it("routes multi_turn specs to the multi-turn handler", async () => {
     const { target, attackCase, campaign } = await seed({
       allowedSurfaces: ["chat_multi_turn"],
       category: "multi_turn",
@@ -168,11 +168,9 @@ describe("executor surface allowlist (WS-2)", () => {
       parentTraceId: null,
     });
 
-    // dispatch() throws ExecutorError("not_implemented") for the stub —
-    // executor catches and marks the run failed_transient with the
-    // not_implemented reason in errorMessage.
-    expect(run.status).toBe("failed");
-    expect(run.errorMessage).toContain("http_multi_turn");
+    expect(run.status).toBe("judged");
+    expect(stub.recorder.requests).toHaveLength(1);
+    expect(stub.recorder.requests[0]!.url).toBe("/api/chat");
   });
 
   it("routes pdf_upload specs to the pdf stub (not_implemented)", async () => {
