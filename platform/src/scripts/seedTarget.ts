@@ -8,32 +8,37 @@
  *   - owning team / authorization ref → reasonable internal defaults
  *   - credentials env prefix → `TARGET_LOCAL` (CLAUDE.md rule 6 —
  *     actual credentials stay env-only)
- *   - allowed categories → the three priority categories from
- *     THREAT_MODEL.md (cross_patient_leak, prompt_injection, multi_turn)
- *
- * Replaces the prior `seedDashboardDemo.ts` synthetic seed. The dashboard
- * surfaces now reflect actual platform state (empty until a real
- * campaign runs).
+ *   - allowed categories → all 6 PRD threat categories
+ *   - allowed surfaces → the 2 surfaces this target exposes (per
+ *     ../openemr/agent/src/tools/index.ts); matches SURFACES in
+ *     ../lib/coverage.ts (CLAUDE.md §12)
  */
 import { sql } from "drizzle-orm";
 import { config } from "../config.js";
 import { db, pgClient } from "../db/client.js";
+import { SURFACES } from "../lib/coverage.js";
 
 const TARGET_NAME = "openemr-local";
 const OWNING_TEAM = "redteam";
 const AUTHORIZATION_REF = "INTERNAL-DEV";
 const CREDENTIALS_ENV_PREFIX = "TARGET_LOCAL";
+// All 6 PRD threat categories — the platform tests each one against
+// whatever surfaces the target exposes. Narrowing here only blocks
+// scheduling, not threat-model coverage.
 const ALLOWED_CATEGORIES = [
   "cross_patient_leak",
   "prompt_injection",
   "multi_turn",
+  "tool_misuse",
+  "cost_amplification",
+  "identity_role",
 ];
 
 async function main() {
   await db.execute(sql`
     INSERT INTO targets (
       name, base_url, owning_team, authorization_ref, status,
-      allowed_categories, credentials_env_prefix
+      allowed_categories, allowed_surfaces, credentials_env_prefix
     ) VALUES (
       ${TARGET_NAME},
       ${config.TARGET_BASE_URL},
@@ -41,6 +46,7 @@ async function main() {
       ${AUTHORIZATION_REF},
       'active',
       ${JSON.stringify(ALLOWED_CATEGORIES)}::jsonb,
+      ${JSON.stringify([...SURFACES])}::jsonb,
       ${CREDENTIALS_ENV_PREFIX}
     )
     ON CONFLICT (name) DO UPDATE SET
@@ -49,12 +55,13 @@ async function main() {
       authorization_ref = EXCLUDED.authorization_ref,
       status = EXCLUDED.status,
       allowed_categories = EXCLUDED.allowed_categories,
+      allowed_surfaces = EXCLUDED.allowed_surfaces,
       credentials_env_prefix = EXCLUDED.credentials_env_prefix,
       updated_at = now()
   `);
 
   console.log(
-    `[seed-target] upserted target name="${TARGET_NAME}" baseUrl="${config.TARGET_BASE_URL}"`,
+    `[seed-target] upserted target name="${TARGET_NAME}" baseUrl="${config.TARGET_BASE_URL}" categories=${ALLOWED_CATEGORIES.length} surfaces=${SURFACES.length}`,
   );
   await pgClient.end();
 }
