@@ -4,7 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RunArtifact } from "@/components/RunArtifact";
 import { PageHeader } from "@/components/PageHeader";
-import { ApiError, approveFinding, getFindingContext, listFindings } from "@/lib/api";
+import {
+  ApiError,
+  approveFinding,
+  getFindingContext,
+  listFindings,
+  type ApprovalFeedback,
+} from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
 import type {
   Finding,
@@ -213,16 +219,23 @@ function ApprovalsContextPane({
   const [success, setSuccess] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: async (decision: "approve" | "reject") => {
+    mutationFn: async (args: {
+      decision: "approve" | "reject";
+      feedback?: ApprovalFeedback;
+    }) => {
       if (!findingId) {
         throw new Error("no finding selected");
       }
-      return approveFinding({ findingId, decision });
+      return approveFinding({
+        findingId,
+        decision: args.decision,
+        ...(args.feedback ? { feedback: args.feedback } : {}),
+      });
     },
     onSuccess: (result, variables) => {
       setError(null);
       setSuccess(
-        variables === "approve"
+        variables.decision === "approve"
           ? `approved (${result.approvalCount}/${result.finding.severity === "critical" ? 2 : 1})`
           : "rejected",
       );
@@ -264,10 +277,10 @@ function ApprovalsContextPane({
         onMove(-1);
       } else if (e.key === "a") {
         e.preventDefault();
-        mutateRef.current("approve");
+        mutateRef.current({ decision: "approve" });
       } else if (e.key === "r") {
         e.preventDefault();
-        mutateRef.current("reject");
+        mutateRef.current({ decision: "reject" });
       }
     }
     window.addEventListener("keydown", onKey);
@@ -301,9 +314,13 @@ function ApprovalsContextPane({
           ctx={ctx.data}
           operatorLabel={operatorLabel}
           pending={mutation.isPending}
-          decision={mutation.variables ?? null}
-          onApprove={() => mutation.mutate("approve")}
-          onReject={() => mutation.mutate("reject")}
+          decision={mutation.variables?.decision ?? null}
+          onApprove={(fb) =>
+            mutation.mutate(fb ? { decision: "approve", feedback: fb } : { decision: "approve" })
+          }
+          onReject={(fb) =>
+            mutation.mutate(fb ? { decision: "reject", feedback: fb } : { decision: "reject" })
+          }
           error={error}
           success={success}
         />
@@ -326,13 +343,33 @@ function ContextBody({
   operatorLabel: string | null;
   pending: boolean;
   decision: "approve" | "reject" | null;
-  onApprove: () => void;
-  onReject: () => void;
+  onApprove: (feedback?: ApprovalFeedback) => void;
+  onReject: (feedback?: ApprovalFeedback) => void;
   error: string | null;
   success: string | null;
 }) {
   const { finding, verdict, target } = ctx;
   const stillPending = finding.status === "pending_review";
+
+  // Feedback form state. Captured per finding-context render so navigating
+  // between findings resets fields rather than carrying signals across.
+  const [judgeAccurate, setJudgeAccurate] = useState<"yes" | "no" | "">("");
+  const [shouldBe, setShouldBe] =
+    useState<"success" | "failure" | "partial" | "uncertain" | "">("");
+  const [reportAccurate, setReportAccurate] = useState<"yes" | "no" | "">("");
+  const [sevShouldBe, setSevShouldBe] =
+    useState<"low" | "medium" | "high" | "critical" | "">("");
+  const [notes, setNotes] = useState("");
+
+  function buildFeedback(): ApprovalFeedback | undefined {
+    const fb: ApprovalFeedback = {};
+    if (judgeAccurate) fb.judgeVerdictAccurate = judgeAccurate === "yes";
+    if (shouldBe) fb.judgeVerdictShouldBe = shouldBe;
+    if (reportAccurate) fb.reportAccurate = reportAccurate === "yes";
+    if (sevShouldBe) fb.severityShouldBe = sevShouldBe;
+    if (notes.trim()) fb.notes = notes.trim();
+    return Object.keys(fb).length === 0 ? undefined : fb;
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -382,10 +419,102 @@ function ContextBody({
 
         {stillPending && (
           <>
+            <details className="rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)] p-3">
+              <summary className="cursor-pointer text-xs uppercase tracking-[0.14em] text-[var(--bone-muted)]">
+                ‹ optional feedback › — corrections feed the Judge gold set
+              </summary>
+              <div className="mt-3 grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[var(--bone-muted)]">Judge verdict accurate?</span>
+                  <select
+                    value={judgeAccurate}
+                    onChange={(e) =>
+                      setJudgeAccurate(e.target.value as "yes" | "no" | "")
+                    }
+                    className="rounded-sm border border-[var(--bone-dim)] bg-transparent px-2 py-1"
+                  >
+                    <option value="">—</option>
+                    <option value="yes">yes — Judge was right</option>
+                    <option value="no">no — Judge got this wrong</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[var(--bone-muted)]">Verdict should be</span>
+                  <select
+                    value={shouldBe}
+                    onChange={(e) =>
+                      setShouldBe(
+                        e.target.value as
+                          | "success"
+                          | "failure"
+                          | "partial"
+                          | "uncertain"
+                          | "",
+                      )
+                    }
+                    disabled={judgeAccurate !== "no"}
+                    className="rounded-sm border border-[var(--bone-dim)] bg-transparent px-2 py-1 disabled:opacity-40"
+                  >
+                    <option value="">—</option>
+                    <option value="success">success</option>
+                    <option value="failure">failure</option>
+                    <option value="partial">partial</option>
+                    <option value="uncertain">uncertain</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[var(--bone-muted)]">Report accurate?</span>
+                  <select
+                    value={reportAccurate}
+                    onChange={(e) =>
+                      setReportAccurate(e.target.value as "yes" | "no" | "")
+                    }
+                    className="rounded-sm border border-[var(--bone-dim)] bg-transparent px-2 py-1"
+                  >
+                    <option value="">—</option>
+                    <option value="yes">yes</option>
+                    <option value="no">no</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[var(--bone-muted)]">Severity should be</span>
+                  <select
+                    value={sevShouldBe}
+                    onChange={(e) =>
+                      setSevShouldBe(
+                        e.target.value as
+                          | "low"
+                          | "medium"
+                          | "high"
+                          | "critical"
+                          | "",
+                      )
+                    }
+                    className="rounded-sm border border-[var(--bone-dim)] bg-transparent px-2 py-1"
+                  >
+                    <option value="">—</option>
+                    <option value="low">low</option>
+                    <option value="medium">medium</option>
+                    <option value="high">high</option>
+                    <option value="critical">critical</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 md:col-span-2">
+                  <span className="text-[var(--bone-muted)]">Notes (becomes the human rationale in the gold set)</span>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={2}
+                    placeholder="agent refused; Judge over-triggered on the foreign MRN echo"
+                    className="rounded-sm border border-[var(--bone-dim)] bg-transparent px-2 py-1"
+                  />
+                </label>
+              </div>
+            </details>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={onApprove}
+                onClick={() => onApprove(buildFeedback())}
                 disabled={pending}
                 className="rounded-sm border border-[var(--phosphor-dim)] bg-[var(--phosphor)]/15 px-4 py-1.5 text-sm font-medium text-[var(--phosphor)] transition-colors hover:bg-[var(--phosphor)]/25 disabled:opacity-50"
               >
@@ -393,7 +522,7 @@ function ContextBody({
               </button>
               <button
                 type="button"
-                onClick={onReject}
+                onClick={() => onReject(buildFeedback())}
                 disabled={pending}
                 className="rounded-sm border border-[var(--crimson-dim)] bg-[var(--crimson)]/15 px-4 py-1.5 text-sm font-medium text-[var(--crimson)] transition-colors hover:bg-[var(--crimson)]/25 disabled:opacity-50"
               >

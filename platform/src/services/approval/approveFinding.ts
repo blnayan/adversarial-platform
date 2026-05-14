@@ -4,10 +4,12 @@ import {
   approvals,
   findings,
   type Approval,
+  type ApprovalFeedbackShape,
   type Finding,
 } from "../../db/schema.js";
 import { eventBus } from "../observability/eventBus.js";
 import { promoteFindingToRegression } from "../regression/promote.js";
+import { learnFromFeedback } from "./learnFromFeedback.js";
 
 export class ApprovalError extends Error {
   public readonly code: string;
@@ -31,6 +33,15 @@ export interface ApproveFindingOptions {
    */
   decision?: "approve" | "reject";
   comment?: string;
+  /** WS-8 — structured signals the reviewer captures alongside the
+   *  decision. When judgeVerdictAccurate=false and judgeVerdictShouldBe
+   *  is set, learnFromFeedback() appends a fixture to the Judge gold
+   *  set so the next pnpm eval:judge run measures agreement against the
+   *  corrected label. */
+  feedback?: ApprovalFeedbackShape;
+  /** Tests override the gold-set dir to a tmpdir; production defaults
+   *  to evals/agents/judge/. */
+  goldSetDirOverride?: string;
 }
 
 export interface ApprovalResult {
@@ -83,6 +94,7 @@ export async function approveFinding(
       approverRole: opts.approverRole,
       decision,
       ...(opts.comment ? { comment: opts.comment } : {}),
+      ...(opts.feedback ? { feedback: opts.feedback } : {}),
     })
     .onConflictDoNothing({
       target: [approvals.findingId, approvals.approverId],
@@ -177,6 +189,27 @@ export async function approveFinding(
     } catch (err) {
       console.warn(
         `[approveFinding] auto-promote failed for ${updatedFinding.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  // WS-8: when the reviewer corrected the Judge verdict, append a
+  // fixture to evals/agents/judge/<category>.json so the next
+  // pnpm eval:judge run measures agreement against the correction.
+  // Best-effort; idempotent on findingId (see learnFromFeedback).
+  if (opts.feedback) {
+    try {
+      await learnFromFeedback({
+        findingId: opts.findingId,
+        approverId: opts.approverId,
+        feedback: opts.feedback,
+        ...(opts.goldSetDirOverride
+          ? { goldSetDir: opts.goldSetDirOverride }
+          : {}),
+      });
+    } catch (err) {
+      console.warn(
+        `[approveFinding] learnFromFeedback failed for ${opts.findingId}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

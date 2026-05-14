@@ -191,9 +191,25 @@ export async function registerFindingRoutes(app: FastifyInstance) {
   // is "what to do," never "who I am." We also drop the body-side
   // approverId / approverRole — any such fields in the payload are
   // silently ignored (z.object without .strict() will drop them).
+  const ApprovalFeedback = z
+    .object({
+      judgeVerdictAccurate: z.boolean().nullable().optional(),
+      judgeVerdictShouldBe: z
+        .enum(["success", "failure", "partial", "uncertain"])
+        .nullable()
+        .optional(),
+      reportAccurate: z.boolean().nullable().optional(),
+      severityShouldBe: z
+        .enum(["low", "medium", "high", "critical"])
+        .nullable()
+        .optional(),
+      notes: z.string().max(2000).nullable().optional(),
+    })
+    .strict();
   const ApproveBody = z.object({
     decision: z.enum(["approve", "reject"]).default("approve"),
     comment: z.string().max(2000).optional(),
+    feedback: ApprovalFeedback.optional(),
   });
   const OperatorRole = z.enum(["reviewer", "admin"]);
 
@@ -242,6 +258,7 @@ export async function registerFindingRoutes(app: FastifyInstance) {
         approverRole: roleParse.data,
         decision: body.data.decision,
         ...(body.data.comment ? { comment: body.data.comment } : {}),
+        ...(body.data.feedback ? { feedback: body.data.feedback } : {}),
       });
       return reply.status(200).send(result);
     } catch (err) {

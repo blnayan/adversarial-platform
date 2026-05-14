@@ -363,6 +363,30 @@ export const llmCalls = pgTable(
   ],
 );
 
+// Approval-time structured feedback. Optional on every approval row;
+// when present and judgeVerdictAccurate is false, the next
+// pnpm eval:judge replay picks up the corrected fixture (see
+// services/approval/learnFromFeedback.ts).
+export interface ApprovalFeedbackShape {
+  judgeVerdictAccurate?: boolean | null | undefined;
+  judgeVerdictShouldBe?:
+    | "success"
+    | "failure"
+    | "partial"
+    | "uncertain"
+    | null
+    | undefined;
+  reportAccurate?: boolean | null | undefined;
+  severityShouldBe?:
+    | "low"
+    | "medium"
+    | "high"
+    | "critical"
+    | null
+    | undefined;
+  notes?: string | null | undefined;
+}
+
 // ---------------------------------------------------------------------------
 // approvals — append-only log of reviewer/admin decisions on findings
 // ---------------------------------------------------------------------------
@@ -378,6 +402,11 @@ export const approvals = pgTable(
     approverRole: approverRoleEnum("approver_role").notNull(),
     decision: approvalDecisionEnum("decision").notNull(),
     comment: text("comment"),
+    // WS-8 — structured reviewer feedback. When present and signals
+    // judgeVerdictAccurate=false, learnFromFeedback() appends a tuple
+    // to evals/agents/judge/<category>.json so the next pnpm eval:judge
+    // run measures Judge agreement against the override.
+    feedback: jsonb("feedback").$type<ApprovalFeedbackShape | null>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

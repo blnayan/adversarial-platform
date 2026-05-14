@@ -251,10 +251,24 @@ export async function getFinding(id: string): Promise<Finding> {
 // + X-Operator-Role from the verified better-auth session; the platform
 // reads those headers as the authoritative approver. The body only
 // carries the decision + optional comment.
+export interface ApprovalFeedback {
+  judgeVerdictAccurate?: boolean | null;
+  judgeVerdictShouldBe?:
+    | "success"
+    | "failure"
+    | "partial"
+    | "uncertain"
+    | null;
+  reportAccurate?: boolean | null;
+  severityShouldBe?: "low" | "medium" | "high" | "critical" | null;
+  notes?: string | null;
+}
+
 export interface ApproveInput {
   findingId: string;
   decision: "approve" | "reject";
   comment?: string;
+  feedback?: ApprovalFeedback;
 }
 
 export async function reproduceFinding(id: string): Promise<ReproduceResult> {
@@ -294,6 +308,7 @@ export async function approveFinding(input: ApproveInput): Promise<ApprovalResul
     body: JSON.stringify({
       decision: input.decision,
       ...(input.comment ? { comment: input.comment } : {}),
+      ...(input.feedback ? { feedback: input.feedback } : {}),
     }),
   });
 }

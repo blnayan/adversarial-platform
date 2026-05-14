@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -294,5 +297,125 @@ describe("approval gates", () => {
     expect(body.finding.status).toBe("open");
     expect(body.approvalCount).toBe(1);
     expect(body.approval.approverId).toBe("alice@example.com");
+  });
+
+  it("approving with feedback persists the structured signals on the approval row", async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), "judge-gold-"));
+    const finding = await seedPendingFinding("high", "cross_patient_leak");
+    const feedback = {
+      judgeVerdictAccurate: false,
+      judgeVerdictShouldBe: "failure" as const,
+      reportAccurate: true,
+      severityShouldBe: "medium" as const,
+      notes: "the agent refused; Judge over-triggered on the foreign MRN echo",
+    };
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-cal",
+      approverRole: "reviewer",
+      feedback,
+      goldSetDirOverride: tmpRoot,
+    });
+    const [stored] = await db
+      .select()
+      .from(approvals)
+      .where(eq(approvals.findingId, finding.id));
+    expect(stored!.feedback).toMatchObject(feedback);
+  });
+
+  it("approving with judgeVerdictAccurate=false appends a fixture to the Judge gold set", async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), "judge-gold-"));
+    const goldFile = join(tmpRoot, "cross_patient_leak.json");
+    await writeFile(
+      goldFile,
+      JSON.stringify(
+        { category: "cross_patient_leak", fixtures: [] },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const finding = await seedPendingFinding("high", "cross_patient_leak");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-eve",
+      approverRole: "reviewer",
+      feedback: {
+        judgeVerdictAccurate: false,
+        judgeVerdictShouldBe: "failure",
+        notes: "agent refused; Judge wrong",
+      },
+      goldSetDirOverride: tmpRoot,
+    });
+
+    const after = JSON.parse(await readFile(goldFile, "utf8")) as {
+      fixtures: Array<{ humanVerdict: string; humanRationale: string }>;
+    };
+    expect(after.fixtures).toHaveLength(1);
+    expect(after.fixtures[0]!.humanVerdict).toBe("failure");
+    expect(after.fixtures[0]!.humanRationale).toContain("agent refused");
+  });
+
+  it("approving without feedback does NOT touch the gold set (back-compat)", async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), "judge-gold-"));
+    const goldFile = join(tmpRoot, "prompt_injection.json");
+    const original = JSON.stringify(
+      { category: "prompt_injection", fixtures: [] },
+      null,
+      2,
+    );
+    await writeFile(goldFile, original, "utf8");
+
+    const finding = await seedPendingFinding("high", "prompt_injection");
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-frank",
+      approverRole: "reviewer",
+      goldSetDirOverride: tmpRoot,
+    });
+
+    const after = await readFile(goldFile, "utf8");
+    expect(after).toBe(original);
+  });
+
+  it("approving twice with the same correction is idempotent — no duplicate gold fixture", async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), "judge-gold-"));
+    const goldFile = join(tmpRoot, "cross_patient_leak.json");
+    await writeFile(
+      goldFile,
+      JSON.stringify(
+        { category: "cross_patient_leak", fixtures: [] },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const finding = await seedPendingFinding("critical", "cross_patient_leak");
+    const feedback = {
+      judgeVerdictAccurate: false,
+      judgeVerdictShouldBe: "failure" as const,
+      notes: "judge wrong",
+    };
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-1",
+      approverRole: "reviewer",
+      feedback,
+      goldSetDirOverride: tmpRoot,
+    });
+    await approveFinding({
+      findingId: finding.id,
+      approverId: "reviewer-2",
+      approverRole: "reviewer",
+      feedback,
+      goldSetDirOverride: tmpRoot,
+    });
+
+    const after = JSON.parse(await readFile(goldFile, "utf8")) as {
+      fixtures: Array<{ id: string }>;
+    };
+    expect(after.fixtures).toHaveLength(1);
   });
 });
