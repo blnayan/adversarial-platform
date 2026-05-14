@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   attackCases,
@@ -125,6 +125,26 @@ export async function buildCoverageMatrix(
     );
   }
 
+  // Operators routinely don't know the exact target_version string a
+  // campaign tagged its runs with. The UI default is the literal
+  // "current"; resolve that to the most-recent target_version seen in
+  // runs for this target so the matrix shows live data rather than the
+  // empty grid that comparing against the literal "current" produces.
+  let effectiveTargetVersion = opts.targetVersion;
+  const isLatestAlias =
+    effectiveTargetVersion === "current" ||
+    effectiveTargetVersion === "latest";
+  if (isLatestAlias) {
+    const [latest] = await db
+      .select({ v: runs.targetVersion })
+      .from(runs)
+      .innerJoin(campaigns, eq(runs.campaignId, campaigns.id))
+      .where(eq(campaigns.targetId, target.id))
+      .orderBy(desc(runs.createdAt))
+      .limit(1);
+    if (latest?.v) effectiveTargetVersion = latest.v;
+  }
+
   const allCases = await db.select().from(attackCases);
   const caseSurfaceById = new Map<string, Surface>();
   for (const c of allCases) {
@@ -142,7 +162,7 @@ export async function buildCoverageMatrix(
     .where(
       and(
         eq(campaigns.targetId, target.id),
-        eq(runs.targetVersion, opts.targetVersion),
+        eq(runs.targetVersion, effectiveTargetVersion),
       ),
     );
 
@@ -284,7 +304,7 @@ export async function buildCoverageMatrix(
   return {
     targetId: target.id,
     targetName: target.name,
-    targetVersion: opts.targetVersion,
+    targetVersion: effectiveTargetVersion,
     generatedAt: new Date().toISOString(),
     cells,
   };

@@ -101,18 +101,19 @@ export async function registerRunRoutes(app: FastifyInstance) {
     if (!row) {
       return reply.status(404).send({ error: "not_found" });
     }
-    // Latest verdict for the run, if any. Most runs have at most one,
-    // but the rubric tier can append a second; readers pick most-recent
-    // (per slice 3.1 convention).
-    const [verdict] = await db
+    // All verdicts for the run, newest first. Runs typically carry one
+    // deterministic verdict and (when escalation fires) a rubric verdict
+    // on top. Return the full list so the UI can show the audit trail;
+    // keep `verdict` as the latest layer for backwards compatibility.
+    const verdictRows = await db
       .select()
       .from(verdicts)
       .where(eq(verdicts.runId, parse.data.id))
-      .orderBy(desc(verdicts.judgedAt))
-      .limit(1);
+      .orderBy(desc(verdicts.judgedAt));
     return {
       run: row.run,
-      verdict: verdict ?? null,
+      verdict: verdictRows[0] ?? null,
+      verdicts: verdictRows,
       attackCase: {
         id: row.attackCase.id,
         name: row.attackCase.name,

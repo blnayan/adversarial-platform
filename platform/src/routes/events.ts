@@ -22,6 +22,21 @@ const HEARTBEAT_MS = 25_000;
  * connection alive through intermediaries that close idle streams.
  */
 export async function registerEventRoutes(app: FastifyInstance) {
+  // Track open SSE sockets so we can force-close them during shutdown.
+  // Without this, app.close() hangs forever — clients hold the response
+  // socket open by design, and Fastify won't terminate them on its own.
+  const openSockets = new Set<NodeJS.WritableStream>();
+  app.addHook("onClose", async () => {
+    for (const raw of openSockets) {
+      try {
+        (raw as { end?: () => void }).end?.();
+      } catch {
+        // best-effort
+      }
+    }
+    openSockets.clear();
+  });
+
   app.get("/events", (request, reply) => {
     // Detach from Fastify's reply lifecycle — we're writing to the raw
     // socket directly and don't want the framework to send a response.
@@ -35,6 +50,7 @@ export async function registerEventRoutes(app: FastifyInstance) {
     });
     // Initial comment flushes headers + signals "stream open" to the client.
     raw.write(": connected\n\n");
+    openSockets.add(raw);
 
     const subscriptions: Array<{
       name: PlatformEventName;
@@ -73,6 +89,7 @@ export async function registerEventRoutes(app: FastifyInstance) {
 
     function cleanup() {
       clearInterval(heartbeat);
+      openSockets.delete(raw);
       for (const sub of subscriptions) {
         eventBus.off(
           sub.name,

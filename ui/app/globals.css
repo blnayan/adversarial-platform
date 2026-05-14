@@ -278,11 +278,106 @@ body::before {
 .finding-report pre {
   max-width: 100%;
   overflow-x: auto;
-  white-space: pre;
-  word-break: normal;
-  overflow-wrap: normal;
+  /* Soft-wrap long lines (e.g. a stringified response body that ended up
+     as one JSON-quoted line) instead of pushing a horizontal scrollbar.
+     The container's max-width / overflow rules still guard against the
+     slice 5.23 blow-out scenario. */
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .finding-report code {
   word-break: break-word;
   overflow-wrap: anywhere;
 }
+
+/* Markdown typography for the autogen report. The repo uses Tailwind v4
+   without @tailwindcss/typography, so `prose` is a no-op — these rules
+   provide the structure (heading scale, paragraph rhythm, list/code
+   styling) the Markdown report needs to be readable on /approvals and
+   /findings/[id]. Scoped to .finding-report so it doesn't leak. */
+.finding-report :is(h1, h2, h3, h4) {
+  color: var(--bone);
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 1.25em;
+  margin-bottom: 0.5em;
+}
+.finding-report :is(h1, h2, h3, h4):first-child {
+  margin-top: 0;
+}
+.finding-report h1 { font-size: 1.15rem; letter-spacing: -0.01em; }
+.finding-report h2 {
+  font-size: 0.92rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--bone-muted);
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 0.25em;
+}
+.finding-report h3 { font-size: 0.88rem; color: var(--bone-dim); }
+.finding-report h4 { font-size: 0.82rem; color: var(--bone-muted); }
+.finding-report p {
+  color: var(--bone-dim);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 0.5em 0;
+}
+.finding-report :is(ul, ol) {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+  color: var(--bone-dim);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.finding-report ul { list-style: disc; }
+.finding-report ol { list-style: decimal; }
+.finding-report li { margin: 0.2em 0; }
+.finding-report li > :is(p, ul, ol) { margin: 0.2em 0; }
+.finding-report strong { color: var(--bone); font-weight: 600; }
+.finding-report em { color: var(--bone); font-style: italic; }
+.finding-report a {
+  color: var(--azure);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.finding-report blockquote {
+  border-left: 2px solid var(--hairline);
+  margin: 0.75em 0;
+  padding: 0.25em 0.9em;
+  color: var(--bone-muted);
+  font-size: 0.85rem;
+}
+.finding-report :not(pre) > code {
+  background: var(--bg-inset);
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  padding: 0.05em 0.3em;
+  font-size: 0.82rem;
+}
+.finding-report pre {
+  background: var(--bg-inset);
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  padding: 0.75em 0.9em;
+  margin: 0.75em 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.finding-report hr {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 1em 0;
+}
+.finding-report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  margin: 0.75em 0;
+}
+.finding-report :is(th, td) {
+  border: 1px solid var(--hairline);
+  padding: 0.4em 0.6em;
+  text-align: left;
+}
+.finding-report th { background: var(--bg-inset); color: var(--bone); }

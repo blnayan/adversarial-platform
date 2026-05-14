@@ -377,25 +377,31 @@ function RecentVerdictsPanel({ overview }: { overview: Overview | null }) {
 
 function VerdictRow({ verdict }: { verdict: RecentVerdict }) {
   return (
-    <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-[var(--bg-inset)] md:grid md:grid-cols-12">
-      <time
-        className="mono-data text-[0.78rem] text-[var(--bone-muted)] md:col-span-2"
-        dateTime={verdict.judgedAt}
+    <li>
+      <Link
+        href={`/runs/${verdict.runId}`}
+        data-testid="recent-verdict-row"
+        className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-[var(--bg-inset)] focus:bg-[var(--bg-inset)] focus:outline-none md:grid md:grid-cols-12"
       >
-        {formatUtcTime(new Date(verdict.judgedAt))}
-      </time>
-      <span className="md:col-span-2">
-        <ClassificationTag classification={verdict.classification} />
-      </span>
-      <span className="mono truncate text-sm text-[var(--bone-dim)] md:col-span-3">
-        {verdict.category}
-      </span>
-      <span className="mono truncate text-sm text-[var(--bone)] md:col-span-3">
-        {verdict.targetName}
-      </span>
-      <span className="ml-auto text-right md:col-span-2">
-        {verdict.severity && <SeverityTag severity={verdict.severity} />}
-      </span>
+        <time
+          className="mono-data text-[0.78rem] text-[var(--bone-muted)] md:col-span-2"
+          dateTime={verdict.judgedAt}
+        >
+          {formatUtcTime(new Date(verdict.judgedAt))}
+        </time>
+        <span className="md:col-span-2">
+          <ClassificationTag classification={verdict.classification} />
+        </span>
+        <span className="mono truncate text-sm text-[var(--bone-dim)] md:col-span-3">
+          {verdict.category}
+        </span>
+        <span className="mono truncate text-sm text-[var(--bone)] md:col-span-3">
+          {verdict.targetName}
+        </span>
+        <span className="ml-auto text-right md:col-span-2">
+          {verdict.severity && <SeverityTag severity={verdict.severity} />}
+        </span>
+      </Link>
     </li>
   );
 }

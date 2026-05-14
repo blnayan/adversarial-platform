@@ -151,7 +151,12 @@ export interface CampaignLite {
 
 export interface RunContext {
   run: RunLite;
+  /** Latest verdict layer (kept for back-compat with earlier callers). */
   verdict: VerdictLite | null;
+  /** All verdict layers for this run, newest first. Runs typically carry
+   *  a deterministic verdict and (when escalation fires) a rubric verdict
+   *  on top; both are returned so the UI can show the full audit trail. */
+  verdicts?: VerdictLite[];
   attackCase: AttackCaseLite;
   target: TargetLite;
   campaign: CampaignLite;

@@ -51,6 +51,22 @@ function startOfUtcDay(date: Date): Date {
   );
 }
 
+// Keep the latest verdict per run from a list already sorted by
+// judgedAt desc, then cap at `limit`. The recent-verdicts feed needs
+// run-level uniqueness so deterministic + rubric layers on the same
+// run don't render as two separate entries.
+function dedupeByRun<T extends { runId: string }>(rows: T[], limit: number): T[] {
+  const out: T[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (seen.has(r.runId)) continue;
+    seen.add(r.runId);
+    out.push(r);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 export async function getOverview(
   opts: { recentLimit?: number; now?: Date } = {},
 ): Promise<Overview> {
@@ -95,6 +111,10 @@ export async function getOverview(
           isNotNull(campaigns.budgetMaxUsd),
         ),
       ),
+    // Fetch a window of recent verdicts wider than recentLimit so we have
+    // material to dedupe by run before slicing. Runs can carry both a
+    // deterministic and a rubric verdict; surfacing both makes the "recent
+    // verdicts" feed look like the same campaign judged twice.
     db
       .select({
         id: verdicts.id,
@@ -110,7 +130,7 @@ export async function getOverview(
       .innerJoin(targets, eq(targets.id, runs.targetId))
       .innerJoin(attackCases, eq(attackCases.id, runs.attackCaseId))
       .orderBy(desc(verdicts.judgedAt))
-      .limit(recentLimit),
+      .limit(recentLimit * 4),
   ]);
 
   return {
@@ -120,7 +140,7 @@ export async function getOverview(
     todaySpendUsd: Number(spendRows[0]?.sum ?? 0),
     budgetMaxUsd:
       budgetRows[0]?.sum == null ? null : Number(budgetRows[0].sum),
-    recentVerdicts: recentRows.map((row) => ({
+    recentVerdicts: dedupeByRun(recentRows, recentLimit).map((row) => ({
       id: row.id,
       runId: row.runId,
       classification: row.classification as VerdictClassification,

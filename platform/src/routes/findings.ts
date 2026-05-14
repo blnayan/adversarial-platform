@@ -39,6 +39,11 @@ function computeReproduceDelta(
 
 const DocumentBody = z.object({
   verdictId: z.string().uuid(),
+  // Re-run generateReport on an already-documented verdict and overwrite
+  // the existing finding's title + summary in place. Approval state,
+  // status, and id are preserved. Useful when iterating on the doc agent
+  // or rubric without DB surgery.
+  regenerate: z.boolean().default(false),
 });
 
 const IdParam = z.object({ id: z.string().uuid() });
@@ -70,8 +75,9 @@ export async function registerFindingRoutes(app: FastifyInstance) {
         client,
         model,
         ...(criticalModel ? { criticalModel } : {}),
+        ...(parse.data.regenerate ? { regenerate: true } : {}),
       });
-      return reply.status(201).send(finding);
+      return reply.status(parse.data.regenerate ? 200 : 201).send(finding);
     } catch (err) {
       if (err instanceof DocumentationError) {
         const status = err.code.endsWith("_not_found")

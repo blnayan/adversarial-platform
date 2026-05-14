@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
+import { ReportMarkdown } from "@/components/ReportMarkdown";
 import { RunArtifact } from "@/components/RunArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import { SeverityBadge } from "@/components/SeverityBadge";
@@ -72,12 +72,18 @@ export function FindingDetailBody({ id }: { id: string }) {
             />
           </PageHeader>
 
-          <section
-            className="finding-report prose prose-sm prose-invert rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)] p-4"
+          <details
+            open
+            className="finding-report rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)]"
             data-testid="finding-report"
           >
-            <ReactMarkdown>{finding.summary}</ReactMarkdown>
-          </section>
+            <summary className="cursor-pointer px-4 py-2 text-xs uppercase tracking-[0.14em] text-[var(--bone-muted)] hover:text-[var(--bone)]">
+              ‹ documentation report ›
+            </summary>
+            <div className="prose prose-sm prose-invert max-h-[32rem] overflow-y-auto px-4 pb-4">
+              <ReportMarkdown source={finding.summary} />
+            </div>
+          </details>
 
           {ctx.data && (
             <RunArtifact

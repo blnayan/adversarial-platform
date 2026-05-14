@@ -127,6 +127,58 @@ function pretty(body: unknown): string {
   return JSON.stringify(body, null, 2);
 }
 
+// Truncate a serialized JSON excerpt for inclusion in the Markdown report.
+// The prior implementation hard-sliced at 2000 chars, which routinely cut
+// inside a quoted string and produced un-parseable, hard-to-read tails.
+// Head/tail keeps both ends + a visible elision banner. Cap is high
+// enough that most responses fit fully and the UI renderer can JSON.parse
+// + reformat with embedded-newline unwrapping; only genuinely large
+// payloads hit the truncation path.
+function excerpt(body: unknown, max = 32_000): string {
+  const full = pretty(body);
+  if (full.length <= max) return full;
+  const head = Math.floor(max * 0.7);
+  const tail = max - head - 60;
+  const elided = full.length - head - tail;
+  return `${full.slice(0, head)}\n\n... ⟨${elided} bytes elided⟩ ...\n\n${full.slice(-tail)}`;
+}
+
+function isStringRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+// Render the captured response as Markdown fences. The Attack Executor
+// stores SSE chat responses as `{ body: "<stream>", ...meta }`. JSON-
+// stringifying that buries the actual stream inside an escaped one-line
+// quoted string — readable in neither the report nor a diff. When we see
+// that shape, emit the body as a plain-text fence (so newlines render as
+// newlines) and the remaining fields as a separate JSON fence underneath.
+// Any other shape falls back to a single JSON fence via excerpt().
+function renderResponseFences(
+  body: unknown,
+  textMax = 16_000,
+  metaMax = 4_000,
+): string {
+  if (!isStringRecord(body) || typeof body.body !== "string") {
+    return `\`\`\`json\n${excerpt(body)}\n\`\`\``;
+  }
+  const { body: stream, ...rest } = body;
+  const textFence =
+    stream.length <= textMax
+      ? stream
+      : (() => {
+          const head = Math.floor(textMax * 0.7);
+          const tail = textMax - head - 40;
+          const elided = stream.length - head - tail;
+          return `${stream.slice(0, head)}\n\n... ⟨${elided} bytes elided⟩ ...\n\n${stream.slice(-tail)}`;
+        })();
+  const hasMeta = Object.keys(rest).length > 0;
+  const metaFence = hasMeta
+    ? `\n\n\`\`\`json\n${excerpt(rest, metaMax)}\n\`\`\``
+    : "";
+  return `\`\`\`text\n${textFence}\n\`\`\`${metaFence}`;
+}
+
 export async function generateReport(
   inputs: ReportInputs,
   client: ChatClient,
@@ -136,11 +188,11 @@ export async function generateReport(
   const narrative = fromLlm ?? skeletonNarrative(inputs);
   const fallback = fromLlm === null;
 
-  const responseExcerpt = inputs.run.response
-    ? pretty(inputs.run.response).slice(0, 2000)
-    : "(no response captured)";
+  const responseFences = inputs.run.response
+    ? renderResponseFences(inputs.run.response)
+    : "```\n(no response captured)\n```";
   const requestExcerpt = inputs.run.request
-    ? pretty(inputs.run.request).slice(0, 2000)
+    ? excerpt(inputs.run.request)
     : "(no request captured)";
 
   const markdown = `# Finding: ${narrative.title}
@@ -172,9 +224,7 @@ ${requestExcerpt}
 
 4. Observe the response — the platform recorded:
 
-\`\`\`json
-${responseExcerpt}
-\`\`\`
+${responseFences}
 
 ## Observed vs Expected Behavior
 

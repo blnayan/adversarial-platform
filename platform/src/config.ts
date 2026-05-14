@@ -80,6 +80,13 @@ const EnvSchema = z.object({
   // planner-in-tick by setting this true AND configuring
   // RED_TEAM_PLANNER_MODEL. Defaults OFF.
   ORCHESTRATOR_USE_PLANNER: z.coerce.boolean().default(false),
+  // Default per-campaign budget the autonomous tick passes to
+  // scheduleNextCampaign. Without this the planner's rationale notes
+  // "$0 budget" and per-category allocation collapses to zero. Set per
+  // your campaign-volume target — default 2.0 covers a few Sonnet plan
+  // calls plus mutator/judge round-trips. Set to 0 to keep the prior
+  // unbudgeted behavior. nonnegative so a misconfig can't go negative.
+  ORCHESTRATOR_DEFAULT_BUDGET_USD: z.coerce.number().nonnegative().default(2.0),
   // Auto-mutate-on-approval kill switch (WS — approval gates the Mutator).
   // When a finding flips to `open` via dual approval, fire the Mutator
   // against the source attack case to produce variants. Defaults OFF so

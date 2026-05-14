@@ -36,6 +36,14 @@ export interface DocumentFindingOptions {
    * If omitted, critical reports use `model` like routine ones do.
    */
   criticalModel?: string;
+  /**
+   * When true, bypass the verdictId idempotency guard and re-run
+   * generateReport against an existing finding, updating its `title`
+   * and `summary` in place. Approval state, status, and id are
+   * preserved. Operators use this when iterating on the doc agent
+   * or rubric and want to refresh a previously-written report.
+   */
+  regenerate?: boolean;
 }
 
 let cachedDefaultClient: ChatClient | null = null;
@@ -97,13 +105,16 @@ export async function documentFinding(
   // Idempotency: if a finding already exists for this verdictId, return it
   // verbatim rather than inserting a duplicate. Slice 5.24's auto-trigger
   // (and any retry of POST /findings/document) relies on this to keep the
-  // operator queue clean.
+  // operator queue clean. Operators can pass `regenerate: true` to bypass
+  // the guard and refresh the report in place — the row id, approval
+  // state, and status are preserved; only `title` and `summary` are
+  // overwritten by a fresh generateReport call.
   const [existing] = await db
     .select()
     .from(findings)
     .where(eq(findings.verdictId, opts.verdictId))
     .limit(1);
-  if (existing) return existing;
+  if (existing && !opts.regenerate) return existing;
 
   const [run] = await db
     .select()
@@ -152,6 +163,23 @@ export async function documentFinding(
     opts.client,
     modelForThis,
   );
+
+  // Regeneration path: refresh title + summary on the existing finding
+  // without touching approval state, status, or id.
+  if (existing && opts.regenerate) {
+    const [updated] = await db
+      .update(findings)
+      .set({ title: report.title, summary: report.markdown })
+      .where(eq(findings.id, existing.id))
+      .returning();
+    if (!updated) {
+      throw new DocumentationError(
+        "finding_update_failed",
+        `could not update existing finding ${existing.id}`,
+      );
+    }
+    return updated;
+  }
 
   const { status, approvalRequired } = decideStatusAndApproval(
     attackCase.severity,

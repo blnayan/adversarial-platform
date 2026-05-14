@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReportMarkdown } from "@/components/ReportMarkdown";
 import { RunArtifact } from "@/components/RunArtifact";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -387,8 +388,19 @@ function ContextBody({
         <h2 className="text-xl font-semibold text-[var(--bone)]">
           {finding.title}
         </h2>
-        <p className="text-sm text-[var(--bone-dim)]">{finding.summary}</p>
       </header>
+
+      <details
+        open
+        className="finding-report rounded-sm border border-[var(--hairline)] bg-[var(--bg-surface)]"
+      >
+        <summary className="cursor-pointer px-4 py-2 text-xs uppercase tracking-[0.14em] text-[var(--bone-muted)] hover:text-[var(--bone)]">
+          ‹ documentation report ›
+        </summary>
+        <div className="prose prose-sm prose-invert max-h-[28rem] overflow-y-auto px-4 pb-4">
+          <ReportMarkdown source={finding.summary} />
+        </div>
+      </details>
 
       <RunArtifact
         run={ctx.run}

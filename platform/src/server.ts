@@ -1,6 +1,8 @@
 import Fastify from "fastify";
 import { config } from "./config.js";
 import { registerSharedSecretGate } from "./plugins/sharedSecret.js";
+import { closeAttackQueue } from "./queue/attackQueue.js";
+import { closeOrchestratorTickQueue } from "./queue/orchestratorTick.js";
 import { registerAttackCaseRoutes } from "./routes/attackCases.js";
 import { registerCampaignRoutes } from "./routes/campaigns.js";
 import { registerCostsRoutes } from "./routes/costs.js";
@@ -25,10 +27,17 @@ export async function buildServer() {
   app.get("/health", async () => ({
     status: "ok",
     service: "agentforge-platform",
-    version: "0.0.1",
+    version: "0.0.2",
   }));
 
   await registerSharedSecretGate(app);
+
+  // Close BullMQ queue singletons + active SSE sockets on Fastify
+  // teardown. The 5s hard-shutdown timeout in main() acts as a safety
+  // net so a stuck onClose hook can't brick the tsx --watch dev loop.
+  app.addHook("onClose", async () => {
+    await Promise.allSettled([closeAttackQueue(), closeOrchestratorTickQueue()]);
+  });
 
   await registerTargetRoutes(app);
   await registerCampaignRoutes(app);
@@ -52,6 +61,17 @@ export async function main() {
 
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, "shutdown requested");
+    // Hard timeout: if app.close() hasn't returned in 5s, something is
+    // holding the event loop (Redis client, hijacked SSE socket, pg pool)
+    // and dev-loop iteration matters more than a perfectly clean exit.
+    const force = setTimeout(() => {
+      app.log.warn(
+        { signal },
+        "shutdown exceeded 5s — forcing exit; check onClose hooks",
+      );
+      process.exit(0);
+    }, 5_000);
+    force.unref?.();
     try {
       await app.close();
       process.exit(0);
