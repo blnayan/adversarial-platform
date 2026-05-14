@@ -286,4 +286,45 @@ describe("detectAndTriggerNewVersion", () => {
     expect(result.reason).toBe("regression_already_replayed_at_version");
     expect(runRegressionSpy).not.toHaveBeenCalled();
   });
+
+  it("does NOT recurse when the just-inserted run is itself part of a regression sweep", async () => {
+    const { target, attackCase } = await seedTargetWithFrozenRegression({
+      targetVersion: "baseline-v1",
+    });
+
+    // Simulate a sweep-in-progress: a campaign whose name starts with
+    // 'regression-' (the runRegression convention) and a run row whose
+    // campaign_id points at it.
+    const [sweepCampaign] = await db
+      .insert(campaigns)
+      .values({
+        targetId: target.id,
+        name: `regression-${new Date().toISOString()}`,
+        status: "running",
+        categories: [],
+      })
+      .returning();
+
+    const [sweepRun] = await db
+      .insert(runs)
+      .values({
+        campaignId: sweepCampaign!.id,
+        attackCaseId: attackCase.id,
+        targetId: target.id,
+        targetVersion: "sweep-v2",
+        status: "executing",
+      })
+      .returning();
+
+    const result = await detectAndTriggerNewVersion({
+      targetId: target.id,
+      targetVersion: "sweep-v2",
+      excludeRunId: sweepRun!.id,
+    });
+    await flushImmediate();
+
+    expect(result.triggered).toBe(false);
+    expect(result.reason).toBe("run_is_regression_replay");
+    expect(runRegressionSpy).not.toHaveBeenCalled();
+  });
 });

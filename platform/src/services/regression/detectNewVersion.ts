@@ -1,6 +1,6 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, like, ne } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { regressionCases, runs, targets } from "../../db/schema.js";
+import { campaigns, regressionCases, runs, targets } from "../../db/schema.js";
 import { runRegression } from "./runRegression.js";
 
 export interface DetectNewVersionInput {
@@ -75,6 +75,34 @@ export async function detectAndTriggerNewVersion(
     .where(eq(regressionCases.lastReplayedVersion, input.targetVersion))
     .limit(1);
   const hasPriorRegressionSweepAtVersion = priorSweep.length > 0;
+
+  // Recursive-sweep guard: if the run that just landed is itself a
+  // regression-sweep replay, do NOT trigger another sweep. The
+  // lastReplayedVersion column isn't updated until each replay finishes
+  // inside runRegression, so during a sweep that field hasn't caught up
+  // yet and the regression_cases check above misses the in-flight sweep.
+  // Detect by joining the just-inserted run to its campaign and matching
+  // the regression naming convention (`regression-{ISO}`) that
+  // runRegression uses for the campaign row.
+  if (input.excludeRunId) {
+    const [maybeRegRun] = await db
+      .select({ id: campaigns.id })
+      .from(campaigns)
+      .innerJoin(runs, eq(runs.campaignId, campaigns.id))
+      .where(
+        and(
+          eq(runs.id, input.excludeRunId),
+          like(campaigns.name, "regression-%"),
+        ),
+      )
+      .limit(1);
+    if (maybeRegRun) {
+      return {
+        triggered: false,
+        reason: "run_is_regression_replay",
+      };
+    }
+  }
 
   if (
     !shouldTriggerRegression({
