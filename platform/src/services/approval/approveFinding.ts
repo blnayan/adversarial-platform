@@ -60,12 +60,14 @@ export interface ApprovalResult {
 }
 
 /**
- * Per CLAUDE.md + phase 3 §9:
- *   - Critical severity → dual approval (2 distinct approvers)
- *   - Everything else queued for review → single approval
+ * Single-approval policy: any approve decision flips the finding to
+ * `open`, regardless of severity. Previously critical-severity findings
+ * required dual approval, but the operator workflow runs with a single
+ * reviewer in the loop and the dual-approval gate added friction
+ * without a second reviewer present.
  */
-function requiredApprovalCount(severity: string): number {
-  return severity === "critical" ? 2 : 1;
+function requiredApprovalCount(_severity: string): number {
+  return 1;
 }
 
 export async function approveFinding(

@@ -220,7 +220,7 @@ describe("approve route — header-derived operator identity", () => {
     expect(body.approval.approverRole).toBe("admin");
   });
 
-  it("a critical finding still requires dual approval; two distinct emails clear it", async () => {
+  it("a critical finding flips to open on the first approval (single-approval policy)", async () => {
     const finding = await seedPendingFinding("critical");
     const first = await app.inject({
       method: "POST",
@@ -232,8 +232,9 @@ describe("approve route — header-derived operator identity", () => {
       payload: { decision: "approve" },
     });
     expect(first.statusCode).toBe(200);
-    expect(first.json().finding.status).toBe("pending_review");
+    expect(first.json().finding.status).toBe("open");
 
+    // Once open, a second approval call is a 409 (not_pending_review).
     const second = await app.inject({
       method: "POST",
       url: `/findings/${finding.id}/approve`,
@@ -243,7 +244,6 @@ describe("approve route — header-derived operator identity", () => {
       },
       payload: { decision: "approve" },
     });
-    expect(second.statusCode).toBe(200);
-    expect(second.json().finding.status).toBe("open");
+    expect(second.statusCode).toBe(409);
   });
 });

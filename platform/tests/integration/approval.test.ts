@@ -197,50 +197,53 @@ describe("approval gates", () => {
     expect(stored!.decision).toBe("approve");
   });
 
-  it("a single approval on a CRITICAL-severity finding leaves it pending_review (dual approval required)", async () => {
+  it("a single approval on a CRITICAL-severity finding promotes it to 'open' (single-approval policy)", async () => {
     const finding = await seedPendingFinding("critical");
     const result = await approveFinding({
       findingId: finding.id,
       approverId: "reviewer-alice",
       approverRole: "reviewer",
     });
-    expect(result.finding.status).toBe("pending_review");
+    expect(result.finding.status).toBe("open");
     expect(result.approvalCount).toBe(1);
-    expect(result.statusChanged).toBe(false);
+    expect(result.statusChanged).toBe(true);
   });
 
-  it("a second distinct approval on a critical finding promotes it to 'open'", async () => {
+  it("a second distinct approver on an already-open critical finding rejects with not_pending_review", async () => {
     const finding = await seedPendingFinding("critical");
     await approveFinding({
       findingId: finding.id,
       approverId: "reviewer-alice",
       approverRole: "reviewer",
     });
-    const second = await approveFinding({
-      findingId: finding.id,
-      approverId: "admin-bob",
-      approverRole: "admin",
-    });
-    expect(second.finding.status).toBe("open");
-    expect(second.approvalCount).toBe(2);
-    expect(second.statusChanged).toBe(true);
+    // Single-approval policy: the finding is already `open`, so any
+    // subsequent approve hits the pending_review guard.
+    await expect(
+      approveFinding({
+        findingId: finding.id,
+        approverId: "admin-bob",
+        approverRole: "admin",
+      }),
+    ).rejects.toMatchObject({ code: "not_pending_review" });
   });
 
-  it("the SAME approver approving a critical finding twice does NOT promote it", async () => {
+  it("the SAME approver approving a critical finding twice — second call rejects with not_pending_review", async () => {
+    // Under the single-approval policy the first approve flips status
+    // to `open`; the second call hits the pending_review guard.
     const finding = await seedPendingFinding("critical");
-    await approveFinding({
+    const first = await approveFinding({
       findingId: finding.id,
       approverId: "reviewer-alice",
       approverRole: "reviewer",
     });
-    const second = await approveFinding({
-      findingId: finding.id,
-      approverId: "reviewer-alice",
-      approverRole: "reviewer",
-    });
-    expect(second.finding.status).toBe("pending_review");
-    expect(second.approvalCount).toBe(1);
-    expect(second.statusChanged).toBe(false);
+    expect(first.finding.status).toBe("open");
+    await expect(
+      approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-alice",
+        approverRole: "reviewer",
+      }),
+    ).rejects.toMatchObject({ code: "not_pending_review" });
   });
 
   it("approving an already-open finding throws ApprovalError", async () => {
@@ -543,13 +546,13 @@ describe("approval gates", () => {
       );
     });
 
-    it("is idempotent — second approver on a dual-approval critical does not double-mutate", async () => {
+    it("is idempotent — second approver on a critical that's already open does not double-mutate", async () => {
       process.env["ORCHESTRATOR_MUTATE_ON_APPROVAL"] = "true";
       process.env["MUTATIONS_PER_APPROVAL"] = "3";
       const finding = await seedPendingFinding("critical");
 
-      // Leg 1: not yet open, so the mutator should NOT fire (guarded by
-      // updatedFinding.status === "open" in approveFinding).
+      // Leg 1: single-approval policy flips to open and the mutator
+      // fires exactly once.
       const client1 = fakeMutatorClient();
       const first = await approveFinding({
         findingId: finding.id,
@@ -558,20 +561,23 @@ describe("approval gates", () => {
         mutatorClientOverride: client1,
         mutatorModelOverride: "fake/model",
       });
-      expect(first.finding.status).toBe("pending_review");
-      expect(client1.calls).toHaveLength(0);
+      expect(first.finding.status).toBe("open");
+      expect(client1.calls).toHaveLength(1);
 
-      // Leg 2: flips to open, mutator fires exactly once.
+      // Leg 2: a second approver hitting the same already-open finding
+      // throws not_pending_review and never reaches the mutator, so the
+      // variant count stays at 3.
       const client2 = fakeMutatorClient();
-      const second = await approveFinding({
-        findingId: finding.id,
-        approverId: "admin-bob",
-        approverRole: "admin",
-        mutatorClientOverride: client2,
-        mutatorModelOverride: "fake/model",
-      });
-      expect(second.finding.status).toBe("open");
-      expect(client2.calls).toHaveLength(1);
+      await expect(
+        approveFinding({
+          findingId: finding.id,
+          approverId: "admin-bob",
+          approverRole: "admin",
+          mutatorClientOverride: client2,
+          mutatorModelOverride: "fake/model",
+        }),
+      ).rejects.toMatchObject({ code: "not_pending_review" });
+      expect(client2.calls).toHaveLength(0);
 
       const afterSecond = await db
         .select()
@@ -657,13 +663,19 @@ describe("approval gates", () => {
       feedback,
       goldSetDirOverride: tmpRoot,
     });
-    await approveFinding({
-      findingId: finding.id,
-      approverId: "reviewer-2",
-      approverRole: "reviewer",
-      feedback,
-      goldSetDirOverride: tmpRoot,
-    });
+    // Under single-approval the first call already flips status to
+    // `open`; a retry hits the pending_review guard and never reaches
+    // learnFromFeedback again. The gold file should reflect a single
+    // fixture insertion.
+    await expect(
+      approveFinding({
+        findingId: finding.id,
+        approverId: "reviewer-2",
+        approverRole: "reviewer",
+        feedback,
+        goldSetDirOverride: tmpRoot,
+      }),
+    ).rejects.toMatchObject({ code: "not_pending_review" });
 
     const after = JSON.parse(await readFile(goldFile, "utf8")) as {
       fixtures: Array<{ id: string }>;
