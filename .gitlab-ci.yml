@@ -1,0 +1,89 @@
+# AgentForge CI — runs the four agent-eval scorecards on every push.
+# See CLAUDE.md §"Two eval tracks": these are the agent evals
+# (evals/agents/<role>/), the gate on our own agents.
+#
+# Secrets live in GitLab CI/CD settings (Settings > CI/CD > Variables),
+# NOT in this file:
+#   OPENROUTER_API_KEY  — masked, required by judge/mutator/documentation
+# Model pins below mirror platform/.env; per CLAUDE.md §7 they are
+# explicit IDs, never `latest`. Bump deliberately.
+
+stages:
+  - eval
+
+default:
+  image: node:24
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@9.12.0 --activate
+    - cd platform
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+  cache:
+    key:
+      files:
+        - platform/pnpm-lock.yaml
+    paths:
+      - platform/.pnpm-store
+
+variables:
+  # config.ts requires DATABASE_URL to be a valid URL even for evals
+  # that never open a connection (judge/planner/documentation).
+  DATABASE_URL: "postgres://agentforge:agentforge@postgres:5432/agentforge"
+  # Model pins — mirror platform/.env. Red Team and Judge stay in
+  # different families (CLAUDE.md §1).
+  RED_TEAM_PLANNER_MODEL: "anthropic/claude-sonnet-4.6"
+  RED_TEAM_MUTATOR_MODEL: "deepseek/deepseek-chat"
+  JUDGE_RUBRIC_MODEL: "openai/gpt-4o-mini"
+  DOCUMENTATION_MODEL: "anthropic/claude-haiku-4.5"
+  # Mutator-eval intent judge — must be a different family than
+  # RED_TEAM_MUTATOR_MODEL so the mutator doesn't grade itself.
+  MUTATOR_INTENT_JUDGE_MODEL: "openai/gpt-4o-mini"
+
+# Judge gate — CLAUDE.md §10. Scorecard must stay >= 0.9 per category.
+eval:judge:
+  stage: eval
+  script:
+    - pnpm eval:judge
+  artifacts:
+    when: always
+    paths:
+      - evals/agents/judge/.scorecards/latest.json
+
+eval:planner:
+  stage: eval
+  script:
+    - pnpm eval:planner
+  artifacts:
+    when: always
+    paths:
+      - evals/agents/redTeamPlanner/.scorecards/latest.json
+
+eval:documentation:
+  stage: eval
+  script:
+    - pnpm eval:documentation
+  artifacts:
+    when: always
+    paths:
+      - evals/agents/documentation/.scorecards/latest.json
+
+# The mutator eval is the only one that touches Postgres — its public
+# API inserts variant rows against a real attackCases parent. A
+# throwaway service DB is migrated fresh per pipeline.
+eval:mutator:
+  stage: eval
+  services:
+    - name: postgres:16
+      alias: postgres
+  variables:
+    POSTGRES_DB: agentforge
+    POSTGRES_USER: agentforge
+    POSTGRES_PASSWORD: agentforge
+  script:
+    - pnpm db:migrate
+    - pnpm eval:mutator
+  artifacts:
+    when: always
+    paths:
+      - evals/agents/redTeamMutator/.scorecards/latest.json

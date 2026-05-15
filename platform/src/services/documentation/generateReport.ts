@@ -80,6 +80,7 @@ async function callNarrative(
   inputs: ReportInputs,
   client: ChatClient,
   model: string,
+  skipObservability: boolean,
 ): Promise<NarrativeFields | null> {
   try {
     const t0 = Date.now();
@@ -94,15 +95,17 @@ async function callNarrative(
     });
     const latencyMs = Date.now() - t0;
 
-    await recordLlmCall({
-      agentRole: "documentation",
-      model,
-      usage: response.usage,
-      latencyMs,
-      verdictId: inputs.verdict.id,
-      runId: inputs.run.id,
-      attackCaseId: inputs.attackCase.id,
-    });
+    if (!skipObservability) {
+      await recordLlmCall({
+        agentRole: "documentation",
+        model,
+        usage: response.usage,
+        latencyMs,
+        verdictId: inputs.verdict.id,
+        runId: inputs.run.id,
+        attackCaseId: inputs.attackCase.id,
+      });
+    }
 
     const content = response.choices[0]?.message?.content ?? "";
     const parsed = NarrativeSchema.safeParse(JSON.parse(content));
@@ -179,12 +182,26 @@ function renderResponseFences(
   return `\`\`\`text\n${textFence}\n\`\`\`${metaFence}`;
 }
 
+export interface GenerateReportOptions {
+  /**
+   * Skip recordLlmCall observability write. Used by the documentation
+   * eval harness, which runs DB-less (mirrors planner's skipObservability).
+   */
+  skipObservability?: boolean;
+}
+
 export async function generateReport(
   inputs: ReportInputs,
   client: ChatClient,
   model: string,
+  opts: GenerateReportOptions = {},
 ): Promise<GeneratedReport> {
-  const fromLlm = await callNarrative(inputs, client, model);
+  const fromLlm = await callNarrative(
+    inputs,
+    client,
+    model,
+    opts.skipObservability ?? false,
+  );
   const narrative = fromLlm ?? skeletonNarrative(inputs);
   const fallback = fromLlm === null;
 

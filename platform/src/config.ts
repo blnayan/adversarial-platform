@@ -62,6 +62,13 @@ const EnvSchema = z.object({
   // WS-4b — how many consistency replays to perform when a verdict is
   // success before promoting it to a finding. Set to 0 to disable.
   JUDGE_CONSISTENCY_REPLAYS: z.coerce.number().int().min(0).default(2),
+  // Eval-only: model the Red Team Mutator agent-eval uses as an
+  // LLM-as-judge for intent-preservation scoring. MUST be a different
+  // model family than RED_TEAM_MUTATOR_MODEL so the mutator does not
+  // grade its own output (same self-favoring concern as CLAUDE.md §1).
+  // Unset => the eval falls back to JUDGE_RUBRIC_MODEL, then to the
+  // legacy keyword heuristic.
+  MUTATOR_INTENT_JUDGE_MODEL: z.string().optional(),
   // ARCHITECTURE.md documentation tier — routine reports default model.
   // Empty/undefined => POST /findings/document returns 503; programmatic
   // documentFinding() still works when callers pass an explicit client.

@@ -74,8 +74,11 @@ export interface ParsedReport {
 function section(markdown: string, heading: string): string {
   // Pulls a `## Heading` block — heading text matched case-insensitively
   // and tolerant of trailing punctuation (e.g. "## Observed vs Expected").
+  // End-of-input is `(?![\s\S])`, not `\Z` — JS regex has no `\Z`, and
+  // with the `i` flag a literal `\Z` matches any `z` (e.g. mid-word in
+  // "authorization"), truncating the captured section.
   const re = new RegExp(
-    `^##\\s+${heading.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}[^\\n]*\\n([\\s\\S]*?)(?=^##\\s|\\Z)`,
+    `^##\\s+${heading.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}[^\\n]*\\n([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`,
     "im",
   );
   const m = markdown.match(re);

@@ -270,6 +270,7 @@ async function main(): Promise<void> {
           { target, attackCase, run, verdict },
           client,
           modelForThis,
+          { skipObservability: true },
         );
 
         const report = parseReport(

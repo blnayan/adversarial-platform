@@ -82,7 +82,14 @@ function parseArgs(argv: string[]): CliOpts {
 function listGoldFiles(): string[] {
   const entries = readdirSync(GOLD_DIR, { withFileTypes: true });
   return entries
-    .filter((e) => e.isFile() && e.name.endsWith(".json"))
+    .filter(
+      (e) =>
+        e.isFile() &&
+        e.name.endsWith(".json") &&
+        // Exclude the versioned scorecard audit artifact (CLAUDE.md §13),
+        // which lives in this dir but is not a gold fixture file.
+        !e.name.endsWith(".scorecard.json"),
+    )
     .map((e) => join(GOLD_DIR, e.name));
 }
 
