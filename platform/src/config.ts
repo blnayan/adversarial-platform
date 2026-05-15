@@ -22,6 +22,27 @@ const EnvSchema = z.object({
   // ARCHITECTURE.md fallback for the mutator: Qwen 3 or Kimi K2. Optional;
   // unset disables fallback retry.
   RED_TEAM_MUTATOR_FALLBACK_MODEL: z.string().optional(),
+  // Cap on how many mutation-source descendants a single seed (or other
+  // non-mutation parent) may accumulate before the mutator skips it
+  // further. Prevents unbounded growth from autonomous ticks repeatedly
+  // mutating the same defended seed. Set to 0 to disable the cap.
+  RED_TEAM_MUTATION_MAX_DESCENDANTS: z.coerce.number().int().min(0).default(10),
+  // When a campaign completes with at least one defended seed, optionally
+  // spawn a follow-up campaign that re-runs the same cell with the
+  // Red Team Mutator enabled. This is the "press Start once, the mutator
+  // chases the defenses automatically" behavior. Set to "false" or "0"
+  // to disable; default is on. NOTE: must NOT use `z.coerce.boolean()`
+  // here — Zod's coerce-to-boolean treats any non-empty string as true,
+  // so "false" would silently mean true. Parse manually instead.
+  AUTO_FOLLOWUP_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? true : !(v === "false" || v === "0"))),
+  // How many variants the auto-followup campaign asks for per defended
+  // seed. Independent of the value the operator passed on the initial
+  // /campaigns/:id/start call so the autonomy can be tuned without
+  // touching UI behavior. Capped at 5 like the manual route.
+  AUTO_FOLLOWUP_MUTATIONS_PER_SEED: z.coerce.number().int().min(1).max(5).default(2),
   // WS-6 — Red Team Planner. ARCHITECTURE.md slots an Anthropic-family
   // reasoning model here (e.g. claude-sonnet-4-5). Empty/undefined =>
   // planner disabled and scheduler skips plan generation. Family

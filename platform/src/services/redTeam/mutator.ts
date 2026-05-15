@@ -120,6 +120,7 @@ async function mutateOnce(
       severity: parent.severity,
       source: "mutation",
       isRegression: false,
+      parentCaseId: parent.id,
     });
   });
 

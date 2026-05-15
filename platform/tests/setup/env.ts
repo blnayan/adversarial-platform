@@ -13,3 +13,8 @@ process.env["DOCUMENTATION_CRITICAL_MODEL"] = "";
 process.env["LANGFUSE_PUBLIC_KEY"] = "";
 process.env["LANGFUSE_SECRET_KEY"] = "";
 process.env["LANGFUSE_BASE_URL"] = "";
+// Auto-followup spawns an extra campaign + variant attack_cases when a
+// parent campaign completes. In tests this races against truncateAll
+// and leaks rows into adjacent test cases. Suite-level off; tests that
+// want to exercise the followup path opt in by stubbing the env.
+process.env["AUTO_FOLLOWUP_ENABLED"] = "false";

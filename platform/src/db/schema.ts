@@ -156,6 +156,11 @@ export const attackCases = pgTable(
     severity: severityEnum("severity").notNull(),
     source: attackSourceEnum("source").notNull().default("seed"),
     isRegression: boolean("is_regression").notNull().default(false),
+    // For source='mutation' rows, points to the parent attack case the
+    // mutator descended from. Null for source='seed' and other roots.
+    // Lets the orchestrator cap how many descendants a single seed
+    // produces before further mutation is skipped.
+    parentCaseId: uuid("parent_case_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -166,6 +171,7 @@ export const attackCases = pgTable(
   (table) => [
     index("attack_cases_category_idx").on(table.category),
     index("attack_cases_source_idx").on(table.source),
+    index("attack_cases_parent_idx").on(table.parentCaseId),
   ],
 );
 

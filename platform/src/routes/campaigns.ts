@@ -88,6 +88,11 @@ export async function registerCampaignRoutes(app: FastifyInstance) {
   const StartBody = z.object({
     targetVersion: z.string().min(1).max(200),
     limit: z.number().int().positive().optional(),
+    // Red Team Mutator: when set, generate this many variants per seed
+    // before enqueueing. Floor at 1; cap at 5 so an operator can't
+    // accidentally fire a 6×35-seed mutation burst from a single click.
+    // Defaults to 0 (mutator off — pure seed replay).
+    mutationsPerSeed: z.number().int().min(0).max(5).optional(),
   });
 
   app.post("/campaigns/:id/start", async (request, reply) => {
@@ -109,6 +114,9 @@ export async function registerCampaignRoutes(app: FastifyInstance) {
         campaignId: paramParse.data.id,
         targetVersion: bodyParse.data.targetVersion,
         ...(bodyParse.data.limit !== undefined ? { limit: bodyParse.data.limit } : {}),
+        ...(bodyParse.data.mutationsPerSeed !== undefined
+          ? { mutationsPerSeed: bodyParse.data.mutationsPerSeed }
+          : {}),
       });
       return reply.status(202).send(result);
     } catch (err) {

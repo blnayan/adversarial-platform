@@ -14,7 +14,19 @@ import {
   type ScheduleResult,
 } from "../services/orchestrator/scheduler.js";
 import type { ChatClient } from "../services/redTeam/openRouterClient.js";
+import {
+  EnqueueCampaignError,
+  enqueueCampaign,
+} from "../services/campaign/enqueueCampaign.js";
 import { redisConnectionOptions } from "./connection.js";
+
+// Default mutations-per-seed when the autonomous tick starts a planner-
+// driven campaign. The mutator costs ~$0.001 per variant via DeepSeek-V3,
+// so 2 × ~7 seeds ≈ $0.02 per autonomous tick — within the 24-hour
+// budget envelope. Set ORCHESTRATOR_MUTATIONS_PER_SEED=0 to disable
+// mutation entirely for the autonomous path; manual /campaigns/:id/start
+// callers still control it per-request.
+const DEFAULT_AUTONOMOUS_MUTATIONS_PER_SEED = 2;
 
 export const ORCHESTRATOR_TICK_QUEUE_NAME = "orchestrator-tick";
 export const ORCHESTRATOR_TICK_JOB_NAME = "tick";
@@ -252,6 +264,43 @@ export async function runOrchestratorTick(
         .where(eq(orchestratorDecisions.id, result.decisionId))
         .limit(1);
       if (row) inserted.push(row);
+
+      // For 'scheduled' (we just created the campaign): actually start
+      // it. scheduleNextCampaign only inserts the campaign + decision
+      // row — without this enqueue the campaign sits in 'queued'
+      // forever, no attack jobs in BullMQ, and the autonomous loop
+      // produces no runs. We fire the mutator here too so the
+      // autonomous path widens the attack surface beyond the
+      // hand-authored seeds (PRD: "Mutating partially-successful
+      // attacks to probe for bypasses").
+      // 'already_scheduled' deliberately does NOT re-enqueue — the
+      // earlier campaign for this (target, version, category, surface)
+      // is still in flight.
+      if (result.action === "scheduled") {
+        const mutationsPerSeed = (() => {
+          const raw = process.env["ORCHESTRATOR_MUTATIONS_PER_SEED"];
+          if (raw === undefined) return DEFAULT_AUTONOMOUS_MUTATIONS_PER_SEED;
+          const n = Number.parseInt(raw, 10);
+          return Number.isFinite(n) && n >= 0 ? n : DEFAULT_AUTONOMOUS_MUTATIONS_PER_SEED;
+        })();
+        try {
+          await enqueueCampaign({
+            campaignId: result.campaignId,
+            targetVersion,
+            ...(mutationsPerSeed > 0 ? { mutationsPerSeed } : {}),
+          });
+        } catch (err) {
+          if (err instanceof EnqueueCampaignError) {
+            console.warn(
+              `[tick] enqueueCampaign failed for ${result.campaignId}: ${err.code} — ${err.message}`,
+            );
+          } else {
+            console.warn(
+              `[tick] enqueueCampaign threw for ${result.campaignId}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+      }
       continue;
     }
 

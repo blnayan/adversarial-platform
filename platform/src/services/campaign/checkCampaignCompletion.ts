@@ -2,6 +2,7 @@ import { and, count, eq, inArray, notInArray } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { campaigns, runs } from "../../db/schema.js";
 import { eventBus } from "../observability/eventBus.js";
+import { autoFollowupMutate } from "./autoFollowupMutate.js";
 
 // Terminal run statuses — a run in any of these is considered "done" from
 // the campaign's perspective. Anything else means the campaign still has
@@ -65,6 +66,30 @@ export async function checkCampaignCompletion(
     campaignId,
     status: "completed",
   });
+
+  // Auto-followup: when the just-completed campaign has defended seeds
+  // (failure verdicts) and is not itself an auto-followup, spawn a new
+  // campaign that runs the Red Team Mutator against those seeds. The
+  // operator only has to press Start once on the seed run; the platform
+  // then chases the defenses on its own until the cap is hit.
+  // Fire-and-forget — failures in this path must not bubble up into the
+  // executor that called checkCampaignCompletion.
+  try {
+    const followup = await autoFollowupMutate(campaignId);
+    if (followup.spawned) {
+      console.log(
+        `[auto-followup] ${campaignId} → ${followup.followupCampaignId} ` +
+          `(mutatedSeeds=${followup.mutatedSeeds ?? 0} ` +
+          `variants=${followup.variantsGenerated ?? 0})`,
+      );
+    } else if (followup.reason !== "no_defended_seeds" && followup.reason !== "auto_followup_disabled") {
+      console.log(`[auto-followup] ${campaignId}: skipped (${followup.reason})`);
+    }
+  } catch (err) {
+    console.warn(
+      `[auto-followup] ${campaignId}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
 }
 
 // Re-export the constant so callers / tests can reference the canonical
