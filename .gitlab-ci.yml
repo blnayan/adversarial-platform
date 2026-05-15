@@ -27,6 +27,12 @@ default:
       - platform/.pnpm-store
 
 variables:
+  # Put the build container and service containers on a shared per-build
+  # Docker network so the `postgres` service alias resolves via Docker
+  # DNS. Without this the docker executor uses legacy container links,
+  # which don't resolve reliably on the WSL2 runner (eval:mutator failed
+  # with getaddrinfo ENOTFOUND postgres).
+  FF_NETWORK_PER_BUILD: "true"
   # config.ts requires DATABASE_URL to be a valid URL even for evals
   # that never open a connection (judge/planner/documentation).
   DATABASE_URL: "postgres://agentforge:agentforge@postgres:5432/agentforge"
