@@ -36,7 +36,10 @@ export interface RegressionCaseResult {
 }
 
 export interface RegressionSummary {
-  campaignId: string;
+  /** Null when no regression cases existed to replay — no campaign was
+   *  created in that branch (we used to insert an empty campaign row
+   *  that immediately marked itself completed; that polluted the UI). */
+  campaignId: string | null;
   targetId: string;
   targetVersion: string;
   bucket: {
@@ -90,6 +93,24 @@ export async function runRegression(
 
   const exploitCaseIds = exploitCaseRows.map((r) => r.id);
 
+  const results: RegressionCaseResult[] = [];
+  const bucket = { fixed: 0, stillOpen: 0, reopened: 0, errored: 0 };
+
+  // Early exit when there's nothing to replay. Previously this branch
+  // inserted a regression campaign and instantly marked it completed,
+  // which polluted the campaigns list with empty `regression-<ISO>`
+  // rows on every new-version trigger. With zero cases there's nothing
+  // for the operator to inspect; skip the campaign row entirely.
+  if (exploitCaseIds.length === 0) {
+    return {
+      campaignId: null,
+      targetId: target.id,
+      targetVersion: opts.targetVersion,
+      bucket,
+      cases: results,
+    };
+  }
+
   const [campaign] = await db
     .insert(campaigns)
     .values({
@@ -110,27 +131,6 @@ export async function runRegression(
     campaignId: campaign.id,
     status: "running",
   });
-
-  const results: RegressionCaseResult[] = [];
-  const bucket = { fixed: 0, stillOpen: 0, reopened: 0, errored: 0 };
-
-  if (exploitCaseIds.length === 0) {
-    await db
-      .update(campaigns)
-      .set({ status: "completed", completedAt: new Date() })
-      .where(eq(campaigns.id, campaign.id));
-    eventBus.safeEmit("campaign.completed", {
-      campaignId: campaign.id,
-      status: "completed",
-    });
-    return {
-      campaignId: campaign.id,
-      targetId: target.id,
-      targetVersion: opts.targetVersion,
-      bucket,
-      cases: results,
-    };
-  }
 
   const cases = await db
     .select()

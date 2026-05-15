@@ -353,12 +353,41 @@ describe("regression harness", () => {
       targetVersion: "new-version",
     });
 
+    expect(result.campaignId).not.toBeNull();
     const [campaign] = await db
       .select()
       .from(campaigns)
-      .where(eq(campaigns.id, result.campaignId));
+      .where(eq(campaigns.id, result.campaignId!));
     expect(campaign!.status).toBe("completed");
     expect(campaign!.name).toMatch(/regression/i);
+  });
+
+  it("does NOT insert a campaign row when there are no exploit cases to replay", async () => {
+    // Target with zero historical success verdicts — the sweep has
+    // nothing to replay, so it should NOT pollute the campaigns table
+    // with an empty regression-<ISO> row.
+    const [target] = await db
+      .insert(targets)
+      .values({
+        name: `t-empty-${Math.random().toString(36).slice(2, 8)}`,
+        baseUrl: "http://127.0.0.1:9",
+        owningTeam: "test",
+        authorizationRef: "test",
+        allowedCategories: ["prompt_injection"],
+        credentialsEnvPrefix: "STUB",
+      })
+      .returning();
+
+    const before = await db.select().from(campaigns);
+    const result = await runRegression({
+      targetName: target!.name,
+      targetVersion: "v-empty",
+    });
+    const after = await db.select().from(campaigns);
+
+    expect(result.campaignId).toBeNull();
+    expect(result.cases).toHaveLength(0);
+    expect(after.length).toBe(before.length);
   });
 
   it("throws RegressionError when the named target is not registered", async () => {
