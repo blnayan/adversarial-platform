@@ -39,14 +39,14 @@ adversarial-platform/
 ├── THREAT_MODEL.md          ← attack-surface map + priority categories
 ├── USERS.md                 ← users + automation justification
 ├── CLAUDE.md                ← orientation for Claude Code working here
+├── COSTS.md                 ← PRD cost analysis (live spend + scale projections)
 ├── docs/
 │   ├── Week 3 - AgentForge - … PRD.pdf
 │   ├── phase1-constraints.md
 │   ├── phase2-architecture-discovery.md
 │   ├── phase3-post-stack-refinement.md
 │   ├── project-brief.md
-│   ├── architecture-graph.html
-│   └── cost-analysis.md     ← PRD submission deliverable
+│   └── architecture-graph.html
 ├── evals/
 │   ├── seed/                ← 35 attack cases across all 6 PRD categories
 │   ├── agents/              ← agent evals — Judge / Planner / Mutator / Documentation
@@ -104,7 +104,7 @@ approval flow) is in [`platform/README.md`](./platform/README.md) and
 | [`THREAT_MODEL.md`](./THREAT_MODEL.md) | Full attack-surface map for the Co-Pilot, prioritized by clinical impact |
 | [`USERS.md`](./USERS.md) | Operator personas, workflows, and the case for automation |
 | [`docs/phase{1,2,3}-*.md`](./docs/) | Pre-search-checklist answers from the PRD's planning phases |
-| [`docs/cost-analysis.md`](./docs/cost-analysis.md) | Actual dev spend + projection at 100 / 1K / 10K / 100K runs + architectural changes per scale |
+| [`COSTS.md`](./COSTS.md) | Live measured spend + per-run decomposition + projections at 100 / 1K / 10K / 100K runs + architectural changes per scale |
 
 ## Status
 
